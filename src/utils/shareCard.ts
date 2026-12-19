@@ -1,5 +1,14 @@
 import type { GearItem } from '../types';
 
+export function formatGearDisplayName(gear: Pick<GearItem, 'brand' | 'name'>): string {
+  const b = gear.brand.trim();
+  const n = gear.name.trim();
+  if (!b || n.toLowerCase().startsWith(b.toLowerCase())) {
+    return n;
+  }
+  return `${b} ${n}`;
+}
+
 export function buildXShareUrl(params: {
   gear: GearItem | null;
   genieWon: boolean;
@@ -11,7 +20,7 @@ export function buildXShareUrl(params: {
 
   if (genieWon && gear) {
     text = `🎸 ギアネイターに頭の中の機材を見抜かれた！\n\n` +
-      `【${gear.brand} ${gear.name}】をわずか ${questionCount} 問でズバリ的中！⚡\n` +
+      `【${formatGearDisplayName(gear)}】をわずか ${questionCount} 問でズバリ的中！⚡\n` +
       `魔人の推論力がヤバすぎる…！\n\n` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   } else {

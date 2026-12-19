@@ -69,7 +69,7 @@ import { GearVisual } from './components/GearVisual';
 import { CatalogModal } from './components/CatalogModal';
 import { TeachGearForm } from './components/TeachGearForm';
 import { BrainInspector } from './components/BrainInspector';
-import { buildXShareUrl, downloadResultCardPng } from './utils/shareCard';
+import { buildXShareUrl, downloadResultCardPng, formatGearDisplayName } from './utils/shareCard';
 
 type ScreenPhase = 'home' | 'playing' | 'guessing' | 'genie_won' | 'player_won';
 
@@ -316,7 +316,7 @@ export default function App() {
     void logPlaySession({
       mode,
       gearId: currentGuess.id,
-      gearName: `${currentGuess.brand} ${currentGuess.name}`,
+      gearName: formatGearDisplayName(currentGuess),
       genieWon: true,
       questionCount: history.length,
       answers: history,
@@ -432,16 +432,17 @@ export default function App() {
   };
 
   const handleSelectExistingTaught = (gear: GearItem) => {
+    const label = formatGearDisplayName(gear);
     learnFromVerifiedSession(gear, history);
     setLearnVersion((v) => v + 1);
     setDiscoveredIds(markDiscovered(gear.id));
-    setTaughtGearName(`${gear.brand} ${gear.name}`);
-    showToast(`「${gear.brand} ${gear.name}」の特徴を学習しました！`);
+    setTaughtGearName(label);
+    showToast(`「${label}」の特徴を学習しました！`);
 
     void logPlaySession({
       mode,
       gearId: gear.id,
-      gearName: `${gear.brand} ${gear.name}`,
+      gearName: label,
       genieWon: false,
       questionCount: history.length,
       answers: history,
@@ -452,10 +453,11 @@ export default function App() {
   };
 
   const handleRegisterNewGear = (gear: GearItem) => {
+    const label = formatGearDisplayName(gear);
     setCustomGears(saveCustomGear(gear));
     setDiscoveredIds(markDiscovered(gear.id));
-    setTaughtGearName(`${gear.brand} ${gear.name}`);
-    showToast(`新機種「${gear.brand} ${gear.name}」を魔人に記憶させました！`);
+    setTaughtGearName(label);
+    showToast(`新機種「${label}」を魔人に記憶させました！`);
 
     void pushCommunityCustomGear(gear).then((ok) => {
       if (ok) {
@@ -465,7 +467,7 @@ export default function App() {
     void logPlaySession({
       mode,
       gearId: gear.id,
-      gearName: `${gear.brand} ${gear.name}`,
+      gearName: label,
       genieWon: false,
       questionCount: history.length,
       answers: history,
@@ -580,7 +582,7 @@ export default function App() {
                 <GenieCharacter mood="idle" size="lg" />
                 <div className="flex-1 text-center md:text-left space-y-3">
                   <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-                    頭の中の<span className="text-amber-400">ギター＆エフェクター</span>、
+                    頭の中の<span className="text-amber-400 inline-block whitespace-nowrap">ギター＆エフェクター</span>、
                     <br className="hidden sm:inline" />
                     魔人がズバリ当てます。
                   </h1>
@@ -953,7 +955,7 @@ export default function App() {
                 ⚡ GENIE VICTORY • {history.length} 問で見抜き！
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white">
-                {currentGuess.brand} {currentGuess.name}
+                {formatGearDisplayName(currentGuess)}
               </h2>
               <p className="text-sm text-zinc-300 max-w-xl">{genieSpeech}</p>
             </div>

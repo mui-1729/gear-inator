@@ -40,7 +40,9 @@ export const BrainInspector: React.FC<BrainInspectorProps> = ({
                 <div className="flex justify-between items-center text-zinc-200">
                   <span className="truncate pr-2">
                     <span className="text-zinc-500 font-mono-tech mr-1">#{idx + 1}</span>
-                    {c.item.brand} {c.item.name}
+                    {c.item.name.toLowerCase().startsWith(c.item.brand.toLowerCase())
+                      ? c.item.name
+                      : `${c.item.brand} ${c.item.name}`}
                   </span>
                   <span className="font-mono-tech font-bold text-amber-300 shrink-0">{pct}%</span>
                 </div>
