@@ -1,0 +1,1114 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BookOpen,
+  BrainCircuit,
+  Check,
+  ChevronRight,
+  Cloud,
+  Dice5,
+  Download,
+  Globe,
+  Guitar,
+  HelpCircle,
+  Home,
+  RotateCcw,
+  Share2,
+  Sliders,
+  Sparkles,
+  Trophy,
+  Undo2,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import type {
+  AnswerRecord,
+  AnswerValue,
+  GameMode,
+  GearItem,
+  InferenceSnapshot,
+} from './types';
+import { BUILTIN_GEARS } from './data';
+import {
+  calculateEntropy,
+  computeConfidencePercent,
+  createSnapshot,
+  evaluateCandidateQuestions,
+  excludeCandidate,
+  filterItemsByMode,
+  getRankedCandidates,
+  initializeProbabilities,
+  shouldMakeGuess,
+  updateProbabilities,
+} from './engine/inference';
+import {
+  applyLearnedAdjustments,
+  deleteCustomGear,
+  learnFromVerifiedSession,
+  loadCustomGears,
+  loadDiscoveredIds,
+  loadStats,
+  markDiscovered,
+  recordGameResult,
+  saveCustomGear,
+  type PlayStats,
+} from './engine/storage';
+import {
+  applyCommunityVotes,
+  fetchCommunityCustomGears,
+  fetchCommunityFeatureVotes,
+  fetchGlobalStats,
+  logPlaySession,
+  pushCommunityCustomGear,
+  submitCommunityFeatureVotes,
+  type CommunityVoteMap,
+  type GlobalStats,
+} from './engine/cloudSync';
+import { isSupabaseConfigured } from './lib/supabase';
+import { GenieCharacter, type GenieMood } from './components/GenieCharacter';
+import { GearVisual } from './components/GearVisual';
+import { CatalogModal } from './components/CatalogModal';
+import { TeachGearForm } from './components/TeachGearForm';
+import { BrainInspector } from './components/BrainInspector';
+import { buildXShareUrl, downloadResultCardPng } from './utils/shareCard';
+
+type ScreenPhase = 'home' | 'playing' | 'guessing' | 'genie_won' | 'player_won';
+
+const ANSWER_OPTIONS: {
+  value: AnswerValue;
+  label: string;
+  keyHint: string;
+  style: string;
+}[] = [
+  {
+    value: 'yes',
+    label: 'はい',
+    keyHint: '1',
+    style:
+      'bg-emerald-500/15 hover:bg-emerald-500/28 border-emerald-500/45 text-emerald-200 hover:border-emerald-400',
+  },
+  {
+    value: 'probably_yes',
+    label: 'たぶんはい',
+    keyHint: '2',
+    style:
+      'bg-teal-500/12 hover:bg-teal-500/24 border-teal-500/35 text-teal-200 hover:border-teal-400',
+  },
+  {
+    value: 'unknown',
+    label: 'わからない',
+    keyHint: '3',
+    style:
+      'bg-zinc-800/70 hover:bg-zinc-700/80 border-white/15 text-zinc-200 hover:border-white/30',
+  },
+  {
+    value: 'probably_no',
+    label: 'たぶんいいえ',
+    keyHint: '4',
+    style:
+      'bg-orange-500/12 hover:bg-orange-500/24 border-orange-500/35 text-orange-200 hover:border-orange-400',
+  },
+  {
+    value: 'no',
+    label: 'いいえ',
+    keyHint: '5',
+    style:
+      'bg-rose-500/15 hover:bg-rose-500/28 border-rose-500/45 text-rose-200 hover:border-rose-400',
+  },
+];
+
+const MAX_GUESS_ATTEMPTS = 3;
+
+export default function App() {
+  // Persistent data (local + Supabase cloud sync)
+  const [customGears, setCustomGears] = useState<GearItem[]>(() => loadCustomGears());
+  const [cloudGears, setCloudGears] = useState<GearItem[]>([]);
+  const [cloudVotes, setCloudVotes] = useState<CommunityVoteMap>({});
+  const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<'idle' | 'synced' | 'offline'>(
+    isSupabaseConfigured ? 'idle' : 'offline',
+  );
+  const [discoveredIds, setDiscoveredIds] = useState<string[]>(() => loadDiscoveredIds());
+  const [stats, setStats] = useState<PlayStats>(() => loadStats());
+  const [learnVersion, setLearnVersion] = useState(0);
+
+  // Hydrate crowdsourced data from Supabase on mount
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    Promise.all([
+      fetchCommunityCustomGears(),
+      fetchCommunityFeatureVotes(),
+      fetchGlobalStats(),
+    ])
+      .then(([gears, votes, gStats]) => {
+        if (cancelled) return;
+        setCloudGears(gears);
+        setCloudVotes(votes);
+        if (gStats) setGlobalStats(gStats);
+        setCloudStatus('synced');
+      })
+      .catch(() => {
+        if (!cancelled) setCloudStatus('offline');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Full active catalog with community votes + local learned adjustments applied
+  const allGears = useMemo(() => {
+    const mergedMap = new Map<string, GearItem>();
+    for (const g of BUILTIN_GEARS) mergedMap.set(g.id, g);
+    for (const g of cloudGears) mergedMap.set(g.id, g);
+    for (const g of customGears) mergedMap.set(g.id, g);
+    const combined = Array.from(mergedMap.values());
+    const withCommunity = applyCommunityVotes(combined, cloudVotes);
+    return applyLearnedAdjustments(withCommunity);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customGears, cloudGears, cloudVotes, learnVersion]);
+
+  const guitarCount = useMemo(
+    () => allGears.filter((g) => g.category === 'guitar').length,
+    [allGears],
+  );
+  const effectorCount = useMemo(
+    () => allGears.filter((g) => g.category === 'effector').length,
+    [allGears],
+  );
+
+  // Game states
+  const [phase, setPhase] = useState<ScreenPhase>('home');
+  const [mode, setMode] = useState<GameMode>('all');
+  const [probabilities, setProbabilities] = useState<Record<string, number>>({});
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const [history, setHistory] = useState<AnswerRecord[]>([]);
+  const [undoStack, setUndoStack] = useState<InferenceSnapshot[]>([]);
+  const [guessAttempts, setGuessAttempts] = useState(0);
+  const [currentGuess, setCurrentGuess] = useState<GearItem | null>(null);
+  const [taughtGearName, setTaughtGearName] = useState<string | null>(null);
+
+  // UI toggles
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [showBrain, setShowBrain] = useState(false);
+  const [randomPromptGear, setRandomPromptGear] = useState<GearItem | null>(null);
+  const [showRandomPrompt, setShowRandomPrompt] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const modeItems = useMemo(() => filterItemsByMode(allGears, mode), [allGears, mode]);
+
+  const ranked = useMemo(
+    () => getRankedCandidates(modeItems, probabilities),
+    [modeItems, probabilities],
+  );
+
+  const entropy = useMemo(() => calculateEntropy(probabilities), [probabilities]);
+
+  const questionEvaluations = useMemo(() => {
+    if (phase !== 'playing') return [];
+    return evaluateCandidateQuestions(modeItems, probabilities, mode, history, excludedIds);
+  }, [phase, modeItems, probabilities, mode, history, excludedIds]);
+
+  const activeQuestion = questionEvaluations[0]?.question ?? null;
+
+  const confidence = useMemo(
+    () => computeConfidencePercent(ranked, modeItems.length),
+    [ranked, modeItems.length],
+  );
+
+  // Start a new game
+  const startGame = useCallback(
+    (selectedMode: GameMode) => {
+      const pool = filterItemsByMode(allGears, selectedMode);
+      setMode(selectedMode);
+      setProbabilities(initializeProbabilities(pool));
+      setExcludedIds([]);
+      setHistory([]);
+      setUndoStack([]);
+      setGuessAttempts(0);
+      setCurrentGuess(null);
+      setTaughtGearName(null);
+      setPhase('playing');
+    },
+    [allGears],
+  );
+
+  // Handle user answer
+  const handleAnswer = useCallback(
+    (answer: AnswerValue) => {
+      if (phase !== 'playing' || !activeQuestion) return;
+
+      const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
+      const nextHistory: AnswerRecord[] = [
+        ...history,
+        { questionId: activeQuestion.id, questionText: activeQuestion.text, answer },
+      ];
+      const nextProbs = updateProbabilities(
+        modeItems,
+        probabilities,
+        activeQuestion.id,
+        answer,
+        excludedIds,
+      );
+      const nextRanked = getRankedCandidates(modeItems, nextProbs);
+      const nextQuestions = evaluateCandidateQuestions(
+        modeItems,
+        nextProbs,
+        mode,
+        nextHistory,
+        excludedIds,
+      );
+
+      setUndoStack((prev) => [...prev, snapshot]);
+      setProbabilities(nextProbs);
+      setHistory(nextHistory);
+
+      if (
+        shouldMakeGuess(
+          nextRanked,
+          nextHistory.length,
+          guessAttempts,
+          nextQuestions.length > 0,
+        )
+      ) {
+        setCurrentGuess(nextRanked[0]?.item ?? null);
+        setPhase('guessing');
+      } else if (nextQuestions.length === 0) {
+        if (nextRanked[0]) {
+          setCurrentGuess(nextRanked[0].item);
+          setPhase('guessing');
+        } else {
+          setStats(recordGameResult(false, nextHistory.length));
+          setPhase('player_won');
+        }
+      }
+    },
+    [phase, activeQuestion, probabilities, excludedIds, history, guessAttempts, modeItems, mode],
+  );
+
+  // Undo last step
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setProbabilities(prev.probabilities);
+    setExcludedIds(prev.excludedIds);
+    setHistory(prev.history);
+    setGuessAttempts(prev.guessAttempts);
+    setCurrentGuess(null);
+    setPhase('playing');
+  }, [undoStack]);
+
+  // Guess confirmation
+  const handleGuessCorrect = () => {
+    if (!currentGuess) return;
+    learnFromVerifiedSession(currentGuess, history);
+    setLearnVersion((v) => v + 1);
+    setDiscoveredIds(markDiscovered(currentGuess.id));
+    setStats(recordGameResult(true, history.length));
+    setPhase('genie_won');
+
+    // Sync session + crowdsourced feature votes to Supabase
+    void logPlaySession({
+      mode,
+      gearId: currentGuess.id,
+      gearName: `${currentGuess.brand} ${currentGuess.name}`,
+      genieWon: true,
+      questionCount: history.length,
+      answers: history,
+    }).then(() => fetchGlobalStats().then((s) => s && setGlobalStats(s)));
+    void submitCommunityFeatureVotes(currentGuess.id, history, cloudVotes).then(() =>
+      fetchCommunityFeatureVotes().then(setCloudVotes),
+    );
+  };
+
+  const handleGuessWrong = () => {
+    if (!currentGuess) {
+      setStats(recordGameResult(false, history.length));
+      setPhase('player_won');
+      return;
+    }
+
+    const nextAttempts = guessAttempts + 1;
+    const nextExcluded = [...excludedIds, currentGuess.id];
+    const nextProbs = excludeCandidate(probabilities, currentGuess.id);
+    const nextRanked = getRankedCandidates(modeItems, nextProbs);
+    const nextQuestions = evaluateCandidateQuestions(
+      modeItems,
+      nextProbs,
+      mode,
+      history,
+      nextExcluded,
+    );
+
+    if (nextAttempts >= MAX_GUESS_ATTEMPTS || nextRanked.length === 0) {
+      setExcludedIds(nextExcluded);
+      setProbabilities(nextProbs);
+      setGuessAttempts(nextAttempts);
+      setStats(recordGameResult(false, history.length));
+      setPhase('player_won');
+      return;
+    }
+
+    setUndoStack((prev) => [
+      ...prev,
+      createSnapshot(probabilities, excludedIds, history, guessAttempts),
+    ]);
+    setExcludedIds(nextExcluded);
+    setProbabilities(nextProbs);
+    setGuessAttempts(nextAttempts);
+    setCurrentGuess(null);
+
+    if (nextQuestions.length === 0) {
+      setCurrentGuess(nextRanked[0].item);
+      setPhase('guessing');
+    } else {
+      setPhase('playing');
+      showToast('むむっ…まだ終わらんぞ！もう少しだけ質問させてくれ！');
+    }
+  };
+
+  // Keyboard shortcuts during playing phase
+  useEffect(() => {
+    if (phase !== 'playing' || showCatalog) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === '1') handleAnswer('yes');
+      else if (e.key === '2') handleAnswer('probably_yes');
+      else if (e.key === '3') handleAnswer('unknown');
+      else if (e.key === '4') handleAnswer('probably_no');
+      else if (e.key === '5') handleAnswer('no');
+      else if ((e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') && undoStack.length > 0) {
+        e.preventDefault();
+        handleUndo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, showCatalog, handleAnswer, handleUndo, undoStack.length]);
+
+  // Genie Mood & Dialogue
+  const genieMood: GenieMood = useMemo(() => {
+    if (phase === 'home') return 'idle';
+    if (phase === 'guessing' || phase === 'genie_won') return 'eureka';
+    if (phase === 'player_won') return 'defeated';
+    if (guessAttempts > 0) return 'shocked';
+    if (confidence >= 65) return 'confident';
+    return 'thinking';
+  }, [phase, guessAttempts, confidence]);
+
+  const genieSpeech = useMemo(() => {
+    if (phase === 'home') {
+      return '頭の中にギターかエフェクターを1つ思い浮かべるのじゃ…わしがズバリ当ててみせよう！';
+    }
+    if (phase === 'guessing') {
+      return guessAttempts === 0
+        ? '見えたぞ…！！ お主の頭の中で鳴り響いている機材はコレじゃな！？'
+        : '今度こそ間違いない！ お主が思い浮かべているのはコレじゃろう！？';
+    }
+    if (phase === 'genie_won') {
+      return `フッハッハ！わずか ${history.length} 問で見抜いてやったわ！機材沼の住人の思考などお見通しよ！`;
+    }
+    if (phase === 'player_won') {
+      return 'ぐぬぬ…降参じゃ！わしの見立てを超えるとは、お主なかなかの機材マニアよのう…';
+    }
+    if (guessAttempts > 0) {
+      return 'くっ…外したか！だがまだ候補は残っておる。もう数問だけ答えてくれ！';
+    }
+    if (confidence >= 75) return 'おおっ、音色とシルエットがハッキリ見えてきたぞ…！';
+    if (confidence >= 45) return 'ふむふむ…だんだん絞り込めてきたな！';
+    if (history.length === 0) return 'さあ、まずは最初の手がかりを教えてくれ！';
+    return 'なるほど…その機材、なかなか興味深いのう…';
+  }, [phase, guessAttempts, history.length, confidence]);
+
+  const rollRandomGear = () => {
+    const picked = allGears[Math.floor(Math.random() * allGears.length)];
+    setRandomPromptGear(picked);
+    setShowRandomPrompt(true);
+  };
+
+  const handleSelectExistingTaught = (gear: GearItem) => {
+    learnFromVerifiedSession(gear, history);
+    setLearnVersion((v) => v + 1);
+    setDiscoveredIds(markDiscovered(gear.id));
+    setTaughtGearName(`${gear.brand} ${gear.name}`);
+    showToast(`「${gear.brand} ${gear.name}」の特徴を学習しました！`);
+
+    void logPlaySession({
+      mode,
+      gearId: gear.id,
+      gearName: `${gear.brand} ${gear.name}`,
+      genieWon: false,
+      questionCount: history.length,
+      answers: history,
+    }).then(() => fetchGlobalStats().then((s) => s && setGlobalStats(s)));
+    void submitCommunityFeatureVotes(gear.id, history, cloudVotes).then(() =>
+      fetchCommunityFeatureVotes().then(setCloudVotes),
+    );
+  };
+
+  const handleRegisterNewGear = (gear: GearItem) => {
+    setCustomGears(saveCustomGear(gear));
+    setDiscoveredIds(markDiscovered(gear.id));
+    setTaughtGearName(`${gear.brand} ${gear.name}`);
+    showToast(`新機種「${gear.brand} ${gear.name}」を魔人に記憶させました！`);
+
+    void pushCommunityCustomGear(gear).then((ok) => {
+      if (ok) {
+        setCloudGears((prev) => [gear, ...prev]);
+      }
+    });
+    void logPlaySession({
+      mode,
+      gearId: gear.id,
+      gearName: `${gear.brand} ${gear.name}`,
+      genieWon: false,
+      questionCount: history.length,
+      answers: history,
+    }).then(() => fetchGlobalStats().then((s) => s && setGlobalStats(s)));
+  };
+
+  const handleDeleteCustom = (id: string) => {
+    setCustomGears(deleteCustomGear(id));
+    showToast('カスタム機材を削除しました');
+  };
+
+  // Inferred default category for TeachGearForm
+  const inferredCategory: 'guitar' | 'effector' = useMemo(() => {
+    if (mode === 'guitar') return 'guitar';
+    if (mode === 'effector') return 'effector';
+    const gRec = history.find((h) => h.questionId === 'is_guitar');
+    if (gRec && (gRec.answer === 'yes' || gRec.answer === 'probably_yes')) return 'guitar';
+    return 'effector';
+  }, [mode, history]);
+
+  const discoveredPct =
+    allGears.length > 0 ? Math.round((discoveredIds.length / allGears.length) * 100) : 0;
+
+  return (
+    <div className="min-h-screen flex flex-col text-zinc-100">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0b0f]/85 backdrop-blur-xl">
+        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <button
+            onClick={() => setPhase('home')}
+            className="flex items-center gap-2.5 group cursor-pointer"
+          >
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-zinc-950 font-black shadow-lg shadow-amber-500/20">
+              <Zap className="w-5 h-5 fill-zinc-950" />
+            </div>
+            <div className="text-left">
+              <div className="font-display font-black tracking-wider text-sm sm:text-base text-white group-hover:text-amber-300 transition">
+                GEAR-INATOR
+              </div>
+              <div className="text-[10px] text-zinc-400 -mt-0.5 hidden sm:block">
+                ギター＆エフェクターの魔人
+              </div>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {phase === 'playing' && (
+              <button
+                onClick={() => setShowBrain((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                  showBrain
+                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                    : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-white'
+                }`}
+                title="ベイズ推論と情報エントロピーをリアルタイム表示"
+              >
+                <BrainCircuit className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">思考をのぞく</span>
+              </button>
+            )}
+            <button
+              onClick={() => setShowCatalog(true)}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              図鑑
+              <span className="font-mono-tech text-[11px] text-amber-300">
+                {discoveredIds.length}/{allGears.length}
+              </span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-amber-500 text-zinc-950 font-bold text-xs shadow-2xl animate-slide-up">
+          {toast}
+        </div>
+      )}
+
+      {/* Main Container */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+        {/* ================= HOME SCREEN ================= */}
+        {phase === 'home' && (
+          <div className="space-y-6 animate-slide-up">
+            {/* Hero Pedal Card */}
+            <div className="pedal-card rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+              {/* Top Amp Pilot Lamp */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2 text-xs font-mono-tech text-zinc-400">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full inline-block ${
+                      cloudStatus === 'synced' ? 'bg-emerald-400 led-emerald' : 'bg-red-500 led-red'
+                    }`}
+                  />
+                  {cloudStatus === 'synced' ? (
+                    <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                      <Cloud className="w-3.5 h-3.5" />
+                      SUPABASE CLOUD LEARNING ACTIVE
+                    </span>
+                  ) : (
+                    'POWER ON • BAYESIAN ENGINE READY'
+                  )}
+                </div>
+                <div className="text-xs font-mono-tech px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  全 {allGears.length} 機種収録
+                </div>
+              </div>
+
+              <div className="flex flex-col md:flex-row items-center gap-6">
+                <GenieCharacter mood="idle" size="lg" />
+                <div className="flex-1 text-center md:text-left space-y-3">
+                  <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
+                    頭の中の<span className="text-amber-400">ギター＆エフェクター</span>、
+                    <br className="hidden sm:inline" />
+                    魔人がズバリ当てます。
+                  </h1>
+                  <p className="text-sm text-zinc-300 leading-relaxed">
+                    エレキ・アコギ・クラシック・変形ギターから、定番オーバードライブ、変態ファズ、空間系、最新マルチ＆プロファイラーまで
+                    <strong className="text-white"> {allGears.length} 機種</strong>
+                    を網羅。ベイズ推定と情報エントロピーで、あなたの脳内ペダルボードを読み解きます！
+                  </p>
+
+                  {/* Category Stats Pills */}
+                  <div className="flex flex-wrap justify-center md:justify-start gap-2 pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                      <Guitar className="w-3.5 h-3.5 text-amber-400" />
+                      ギター {guitarCount} 機種
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                      <Sliders className="w-3.5 h-3.5 text-emerald-400" />
+                      エフェクター {effectorCount} 機種
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300">
+                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                      学習・新機種登録対応
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mode Selection Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-7">
+                <button
+                  onClick={() => startGame('all')}
+                  className="group relative p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-zinc-950 text-left transition hover:brightness-110 active:scale-[0.98] shadow-xl shadow-amber-500/20 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider bg-zinc-950/20 px-2 py-0.5 rounded-full">
+                      おすすめ
+                    </span>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
+                  </div>
+                  <div className="text-lg font-black mt-2">全ジャンル挑戦</div>
+                  <div className="text-xs font-medium text-zinc-900/80 mt-0.5">
+                    ギター＋エフェクター 全 {allGears.length} 機種
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => startGame('guitar')}
+                  className="group p-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-white/10 hover:border-amber-500/50 text-left transition active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-amber-400">
+                    <Guitar className="w-5 h-5" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:translate-x-1 group-hover:text-amber-400 transition" />
+                  </div>
+                  <div className="text-base font-black text-white mt-2">ギター限定モード</div>
+                  <div className="text-xs text-zinc-400 mt-0.5">
+                    エレキ・アコギ・ホロウ等 {guitarCount} 機種
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => startGame('effector')}
+                  className="group p-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-white/10 hover:border-emerald-500/50 text-left transition active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-emerald-400">
+                    <Sliders className="w-5 h-5" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:translate-x-1 group-hover:text-emerald-400 transition" />
+                  </div>
+                  <div className="text-base font-black text-white mt-2">エフェクター限定</div>
+                  <div className="text-xs text-zinc-400 mt-0.5">
+                    歪み・空間・マルチ等 {effectorCount} 機種
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom Utility Row: Random Prompt + Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Random Idea Helper */}
+              <div className="pedal-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Dice5 className="w-4 h-4 text-amber-400" />
+                    お題に迷ったら（ランダムお題ガチャ）
+                  </div>
+                  <button
+                    onClick={rollRandomGear}
+                    className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+                  >
+                    1つ引く
+                  </button>
+                </div>
+                {showRandomPrompt && randomPromptGear ? (
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-zinc-950/70 border border-white/10">
+                    <GearVisual gear={randomPromptGear} className="w-11 h-12 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] text-zinc-400">
+                        {randomPromptGear.brand} • {randomPromptGear.subCategoryLabel}
+                      </div>
+                      <div className="text-sm font-black text-white truncate">
+                        {randomPromptGear.name}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => startGame('all')}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-black shrink-0 cursor-pointer hover:bg-emerald-400"
+                    >
+                      これで挑戦
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 leading-relaxed">
+                    自分の愛機や憧れのペダルを思い浮かべてスタート！思い浮かばない時は「1つ引く」でテスト用のお題を出せます。
+                  </p>
+                )}
+              </div>
+
+              {/* Stats Card */}
+              <div className="pedal-card rounded-2xl p-4 flex flex-col justify-between gap-2">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Trophy className="w-4 h-4 text-amber-400" />
+                    魔人との戦績
+                  </div>
+                  {globalStats && (
+                    <span className="text-[10px] font-mono-tech text-emerald-300 flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25">
+                      <Globe className="w-3 h-3" />
+                      全体 {globalStats.totalGames} 戦
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-2 text-center">
+                  <div className="p-2 rounded-xl bg-zinc-950/70 border border-white/5">
+                    <div className="text-[10px] text-zinc-500">魔人勝利</div>
+                    <div className="text-base font-black font-mono-tech text-amber-400">
+                      {stats.genieWins}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-zinc-950/70 border border-white/5">
+                    <div className="text-[10px] text-zinc-500">あなた勝利</div>
+                    <div className="text-base font-black font-mono-tech text-emerald-400">
+                      {stats.playerWins}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-zinc-950/70 border border-white/5">
+                    <div className="text-[10px] text-zinc-500">最短的中</div>
+                    <div className="text-base font-black font-mono-tech text-sky-400">
+                      {stats.bestQuestions ? `${stats.bestQuestions}問` : '--'}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-zinc-950/70 border border-white/5">
+                    <div className="text-[10px] text-zinc-500">図鑑率</div>
+                    <div className="text-base font-black font-mono-tech text-purple-400">
+                      {discoveredPct}%
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= PLAYING SCREEN ================= */}
+        {phase === 'playing' && activeQuestion && (
+          <div className="space-y-4 animate-slide-up">
+            {/* Top Status / VU Confidence Meter */}
+            <div className="pedal-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="font-mono-tech font-black text-sm px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                  Q.{String(history.length + 1).padStart(2, '0')}
+                </span>
+                <span className="text-xs text-zinc-400">
+                  モード:{' '}
+                  <strong className="text-zinc-200">
+                    {mode === 'all' ? '全ジャンル' : mode === 'guitar' ? 'ギター' : 'エフェクター'}
+                  </strong>
+                </span>
+              </div>
+
+              {/* LED Confidence Bar */}
+              <div className="flex items-center gap-2.5 flex-1 min-w-[180px] max-w-xs">
+                <span className="text-[11px] font-mono-tech text-zinc-400 shrink-0">魔人の確信</span>
+                <div className="flex-1 flex gap-1 h-3 items-center">
+                  {Array.from({ length: 12 }).map((_, i) => {
+                    const threshold = ((i + 1) / 12) * 100;
+                    const active = confidence >= threshold - 4;
+                    const colorClass =
+                      i >= 9
+                        ? active
+                          ? 'bg-red-500 led-red'
+                          : 'bg-zinc-800'
+                        : i >= 6
+                          ? active
+                            ? 'bg-amber-400 led-amber'
+                            : 'bg-zinc-800'
+                          : active
+                            ? 'bg-emerald-400 led-emerald'
+                            : 'bg-zinc-800';
+                    return (
+                      <div
+                        key={i}
+                        className={`flex-1 h-full rounded-sm transition-all duration-300 ${colorClass}`}
+                      />
+                    );
+                  })}
+                </div>
+                <span className="font-mono-tech text-xs font-bold text-amber-300 w-9 text-right">
+                  {confidence}%
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-zinc-300 flex items-center gap-1 transition cursor-pointer"
+                  title="1つ前の質問に戻る (Zキー)"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  戻る
+                </button>
+                <button
+                  onClick={() => setPhase('home')}
+                  className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-white transition cursor-pointer"
+                  title="トップへ戻る"
+                >
+                  <Home className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Question Card + Genie */}
+            <div className="pedal-card rounded-3xl p-5 sm:p-7 space-y-6">
+              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                <GenieCharacter mood={genieMood} confidence={confidence} size="md" />
+                <div className="flex-1 text-center sm:text-left space-y-2">
+                  <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                    {genieSpeech}
+                  </div>
+                  <h2
+                    key={activeQuestion.id}
+                    className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up"
+                  >
+                    {activeQuestion.text}
+                  </h2>
+                  {activeQuestion.hint && (
+                    <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
+                      <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                      {activeQuestion.hint}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 5 Answer Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                {ANSWER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => handleAnswer(opt.value)}
+                    className={`relative py-3.5 sm:py-4 px-3 rounded-2xl border font-bold text-sm transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-between sm:justify-center gap-1 ${opt.style}`}
+                  >
+                    <span className="text-base font-black">{opt.label}</span>
+                    <span className="font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
+                      KEY {opt.keyHint}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Optional Brain Inspector */}
+            {showBrain && (
+              <BrainInspector
+                ranked={ranked}
+                entropy={entropy}
+                topQuestions={questionEvaluations}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ================= GUESSING SCREEN ================= */}
+        {phase === 'guessing' && currentGuess && (
+          <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-amber-500/35">
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <GenieCharacter mood="eureka" confidence={100} size="sm" />
+              <div>
+                <div className="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold">
+                  ⚡ GUESS #{guessAttempts + 1} • {history.length} 問目で特定
+                </div>
+                <p className="text-base sm:text-lg font-bold text-zinc-200 mt-0.5">{genieSpeech}</p>
+              </div>
+            </div>
+
+            {/* Gear Reveal Showcase */}
+            <div className="rounded-2xl bg-zinc-950/80 border border-white/10 p-5 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+              <div
+                className="flex flex-col items-center justify-center p-5 rounded-2xl border border-white/10 relative overflow-hidden"
+                style={{
+                  background: `radial-gradient(circle at center, ${currentGuess.colorHex}33 0%, rgba(12,12,18,0.95) 75%)`,
+                }}
+              >
+                <GearVisual gear={currentGuess} className="w-40 h-44 drop-shadow-2xl" />
+                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 text-zinc-200">
+                    {currentGuess.era}
+                  </span>
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 text-zinc-200">
+                    {currentGuess.priceRange}
+                  </span>
+                </div>
+              </div>
+
+              <div className="md:col-span-2 space-y-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                    {currentGuess.brand} • {currentGuess.subCategoryLabel}
+                  </div>
+                  <h2 className="text-3xl sm:text-4xl font-black text-white mt-1">
+                    {currentGuess.name}
+                  </h2>
+                </div>
+                <p className="text-sm text-zinc-300 leading-relaxed">{currentGuess.description}</p>
+                {currentGuess.famousUsers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-zinc-500 mr-1">愛用者:</span>
+                    {currentGuess.famousUsers.map((u) => (
+                      <span
+                        key={u}
+                        className="text-xs px-2.5 py-0.5 rounded-lg bg-white/5 border border-white/10 text-zinc-200"
+                      >
+                        {u}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
+                  <strong className="text-amber-400 mr-1">💡 魔人の豆知識:</strong>
+                  {currentGuess.trivia}
+                </div>
+              </div>
+            </div>
+
+            {/* Confirmation Actions */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={handleGuessCorrect}
+                className="py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-zinc-950 font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] cursor-pointer"
+              >
+                <Check className="w-5 h-5 stroke-[3]" />
+                ズバリ正解！！
+              </button>
+              <button
+                onClick={handleGuessWrong}
+                className="py-4 px-5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-black text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
+              >
+                <XCircle className="w-5 h-5" />
+                ちがう！（まだ当てる？）
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= GENIE WON SCREEN ================= */}
+        {phase === 'genie_won' && currentGuess && (
+          <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-emerald-500/35">
+            <div className="flex flex-col items-center text-center space-y-3">
+              <GenieCharacter mood="eureka" confidence={100} size="md" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black">
+                ⚡ GENIE VICTORY • {history.length} 問で見抜き！
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                {currentGuess.brand} {currentGuess.name}
+              </h2>
+              <p className="text-sm text-zinc-300 max-w-xl">{genieSpeech}</p>
+            </div>
+
+            {/* Share Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto">
+              <a
+                href={buildXShareUrl({
+                  gear: currentGuess,
+                  genieWon: true,
+                  questionCount: history.length,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3.5 px-4 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition"
+              >
+                <Share2 className="w-4 h-4" />
+                X (Twitter) で結果をシェア
+              </a>
+              <button
+                onClick={() => {
+                  downloadResultCardPng({
+                    gear: currentGuess,
+                    genieWon: true,
+                    questionCount: history.length,
+                    confidence,
+                  });
+                  showToast('X投稿用リザルトカード画像を保存しました！');
+                }}
+                className="py-3.5 px-4 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                結果カード画像を保存 (PNG)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <button
+                onClick={() => startGame(mode)}
+                className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm flex items-center gap-2 transition cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                もう1回あそぶ
+              </button>
+              <button
+                onClick={() => setPhase('home')}
+                className="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 font-bold text-sm flex items-center gap-2 transition cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+                モード選択へ
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ================= PLAYER WON / TEACH SCREEN ================= */}
+        {phase === 'player_won' && (
+          <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-sky-500/35">
+            <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+              <GenieCharacter mood="defeated" confidence={0} size="md" />
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black">
+                  🏆 あなたの完全勝利！（{history.length} 問）
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-white">魔人を撃破しました！</h2>
+                <p className="text-sm text-zinc-300">{genieSpeech}</p>
+              </div>
+            </div>
+
+            {taughtGearName ? (
+              <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-center space-y-1">
+                <div className="text-sm font-black text-emerald-300">
+                  ✅ 「{taughtGearName}」を魔人の記憶に刻み込みました！
+                </div>
+                <p className="text-xs text-zinc-300">
+                  次回からは魔人がこの回答パターンを覚えてさらに賢くなります！
+                </p>
+              </div>
+            ) : (
+              <TeachGearForm
+                allItems={allGears}
+                history={history}
+                defaultCategory={inferredCategory}
+                onSelectExisting={handleSelectExistingTaught}
+                onRegisterNew={handleRegisterNewGear}
+              />
+            )}
+
+            {/* Share Victory */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <a
+                href={buildXShareUrl({
+                  gear: null,
+                  genieWon: false,
+                  questionCount: history.length,
+                  customName: taughtGearName ?? undefined,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3 px-4 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition"
+              >
+                <Share2 className="w-4 h-4" />
+                Xで「魔人撃破」を自慢する
+              </a>
+              <button
+                onClick={() => {
+                  downloadResultCardPng({
+                    gear: null,
+                    genieWon: false,
+                    questionCount: history.length,
+                    confidence: 0,
+                    customName: taughtGearName ?? undefined,
+                  });
+                  showToast('勝利カードを保存しました！');
+                }}
+                className="py-3 px-4 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                勝利カード画像を保存 (PNG)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => startGame(mode)}
+                className="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm flex items-center gap-2 transition cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                もう一度勝負する
+              </button>
+              <button
+                onClick={() => setPhase('home')}
+                className="px-5 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 font-bold text-sm flex items-center gap-2 transition cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+                トップへ戻る
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="border-t border-white/5 py-4 text-center text-[11px] text-zinc-500">
+        GEAR-INATOR • ベイズ推定 & 情報エントロピー推論エンジン搭載 • ギター＆エフェクター全 {allGears.length} 機種
+      </footer>
+
+      {/* Catalog Modal */}
+      <CatalogModal
+        open={showCatalog}
+        onClose={() => setShowCatalog(false)}
+        items={allGears}
+        discoveredIds={discoveredIds}
+        onDeleteCustom={handleDeleteCustom}
+      />
+    </div>
+  );
+}
