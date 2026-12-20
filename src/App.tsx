@@ -3,13 +3,17 @@ import {
   BookOpen,
   BrainCircuit,
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Cloud,
   Dice5,
   Download,
+  Flame,
   Globe,
   Guitar,
   HelpCircle,
+  History,
   Home,
   RotateCcw,
   Share2,
@@ -17,6 +21,8 @@ import {
   Sparkles,
   Trophy,
   Undo2,
+  Volume2,
+  VolumeX,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -34,6 +40,7 @@ import {
   createSnapshot,
   evaluateCandidateQuestions,
   excludeCandidate,
+  extractInferenceReasons,
   filterItemsByMode,
   getRankedCandidates,
   initializeProbabilities,
@@ -57,13 +64,23 @@ import {
   fetchCommunityCustomGears,
   fetchCommunityFeatureVotes,
   fetchGlobalStats,
+  fetchTrendingGears,
   logPlaySession,
   pushCommunityCustomGear,
   submitCommunityFeatureVotes,
   type CommunityVoteMap,
   type GlobalStats,
+  type TrendingGearEntry,
 } from './engine/cloudSync';
 import { isSupabaseConfigured } from './lib/supabase';
+import {
+  isSoundMuted,
+  playAnswerTone,
+  playDefeatTone,
+  playEurekaChord,
+  playStompClick,
+  setSoundMuted,
+} from './utils/soundFx';
 import { GenieCharacter, type GenieMood } from './components/GenieCharacter';
 import { GearVisual } from './components/GearVisual';
 import { CatalogModal } from './components/CatalogModal';
@@ -124,6 +141,7 @@ export default function App() {
   const [cloudGears, setCloudGears] = useState<GearItem[]>([]);
   const [cloudVotes, setCloudVotes] = useState<CommunityVoteMap>({});
   const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
+  const [trendingGears, setTrendingGears] = useState<TrendingGearEntry[]>([]);
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'synced' | 'offline'>(
     isSupabaseConfigured ? 'idle' : 'offline',
   );
@@ -139,12 +157,14 @@ export default function App() {
       fetchCommunityCustomGears(),
       fetchCommunityFeatureVotes(),
       fetchGlobalStats(),
+      fetchTrendingGears(),
     ])
-      .then(([gears, votes, gStats]) => {
+      .then(([gears, votes, gStats, trends]) => {
         if (cancelled) return;
         setCloudGears(gears);
         setCloudVotes(votes);
         if (gStats) setGlobalStats(gStats);
+        setTrendingGears(trends);
         setCloudStatus('synced');
       })
       .catch(() => {
@@ -190,9 +210,18 @@ export default function App() {
   // UI toggles
   const [showCatalog, setShowCatalog] = useState(false);
   const [showBrain, setShowBrain] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [soundMuted, setSoundMutedState] = useState<boolean>(() => isSoundMuted());
   const [randomPromptGear, setRandomPromptGear] = useState<GearItem | null>(null);
   const [showRandomPrompt, setShowRandomPrompt] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const toggleSound = () => {
+    const next = !soundMuted;
+    setSoundMuted(next);
+    setSoundMutedState(next);
+    if (!next) playStompClick();
+  };
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -210,8 +239,15 @@ export default function App() {
 
   const questionEvaluations = useMemo(() => {
     if (phase !== 'playing') return [];
-    return evaluateCandidateQuestions(modeItems, probabilities, mode, history, excludedIds);
-  }, [phase, modeItems, probabilities, mode, history, excludedIds]);
+    return evaluateCandidateQuestions(
+      modeItems,
+      probabilities,
+      mode,
+      history,
+      excludedIds,
+      guessAttempts > 0,
+    );
+  }, [phase, modeItems, probabilities, mode, history, excludedIds, guessAttempts]);
 
   const activeQuestion = questionEvaluations[0]?.question ?? null;
 
@@ -220,9 +256,15 @@ export default function App() {
     [ranked, modeItems.length],
   );
 
+  const inferenceReasons = useMemo(
+    () => (currentGuess ? extractInferenceReasons(currentGuess, history) : []),
+    [currentGuess, history],
+  );
+
   // Start a new game
   const startGame = useCallback(
     (selectedMode: GameMode) => {
+      playStompClick();
       const pool = filterItemsByMode(allGears, selectedMode);
       setMode(selectedMode);
       setProbabilities(initializeProbabilities(pool));
@@ -232,6 +274,7 @@ export default function App() {
       setGuessAttempts(0);
       setCurrentGuess(null);
       setTaughtGearName(null);
+      setShowHistory(false);
       setPhase('playing');
     },
     [allGears],
@@ -261,6 +304,7 @@ export default function App() {
         mode,
         nextHistory,
         excludedIds,
+        guessAttempts > 0,
       );
 
       setUndoStack((prev) => [...prev, snapshot]);
@@ -275,16 +319,21 @@ export default function App() {
           nextQuestions.length > 0,
         )
       ) {
+        playEurekaChord();
         setCurrentGuess(nextRanked[0]?.item ?? null);
         setPhase('guessing');
       } else if (nextQuestions.length === 0) {
         if (nextRanked[0]) {
+          playEurekaChord();
           setCurrentGuess(nextRanked[0].item);
           setPhase('guessing');
         } else {
+          playDefeatTone();
           setStats(recordGameResult(false, nextHistory.length));
           setPhase('player_won');
         }
+      } else {
+        playAnswerTone(answer);
       }
     },
     [phase, activeQuestion, probabilities, excludedIds, history, guessAttempts, modeItems, mode],
@@ -293,6 +342,7 @@ export default function App() {
   // Undo last step
   const handleUndo = useCallback(() => {
     if (undoStack.length === 0) return;
+    playStompClick();
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
     setProbabilities(prev.probabilities);
@@ -306,6 +356,7 @@ export default function App() {
   // Guess confirmation
   const handleGuessCorrect = () => {
     if (!currentGuess) return;
+    playEurekaChord();
     learnFromVerifiedSession(currentGuess, history);
     setLearnVersion((v) => v + 1);
     setDiscoveredIds(markDiscovered(currentGuess.id));
@@ -320,7 +371,10 @@ export default function App() {
       genieWon: true,
       questionCount: history.length,
       answers: history,
-    }).then(() => fetchGlobalStats().then((s) => s && setGlobalStats(s)));
+    }).then(() => {
+      void fetchGlobalStats().then((s) => s && setGlobalStats(s));
+      void fetchTrendingGears().then(setTrendingGears);
+    });
     void submitCommunityFeatureVotes(currentGuess.id, history, cloudVotes).then(() =>
       fetchCommunityFeatureVotes().then(setCloudVotes),
     );
@@ -343,9 +397,11 @@ export default function App() {
       mode,
       history,
       nextExcluded,
+      nextAttempts > 0,
     );
 
     if (nextAttempts >= MAX_GUESS_ATTEMPTS || nextRanked.length === 0) {
+      playDefeatTone();
       setExcludedIds(nextExcluded);
       setProbabilities(nextProbs);
       setGuessAttempts(nextAttempts);
@@ -528,6 +584,14 @@ export default function App() {
                 <span className="hidden sm:inline">思考をのぞく</span>
               </button>
             )}
+            <button
+              onClick={toggleSound}
+              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-amber-300 transition cursor-pointer"
+              title={soundMuted ? '効果音ONにする' : '効果音をミュート'}
+              aria-label={soundMuted ? '効果音ONにする' : '効果音をミュート'}
+            >
+              {soundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
             <button
               onClick={() => setShowCatalog(true)}
               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
@@ -741,6 +805,34 @@ export default function App() {
                 </div>
               </div>
             </div>
+            {/* Live Trending Gears from Supabase */}
+            {trendingGears.length > 0 && (
+              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    最近みんなが思い浮かべた機材（Live）
+                  </div>
+                  <span className="text-[10px] font-mono-tech text-zinc-500">
+                    Supabase Realtime Archive
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {trendingGears.map((t) => (
+                    <button
+                      key={t.gearId}
+                      onClick={() => setShowCatalog(true)}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <span className="font-bold">{t.gearName}</span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
+                        {t.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -853,6 +945,50 @@ export default function App() {
               </div>
             </div>
 
+            {/* Collapsible Answer History Timeline */}
+            {history.length > 0 && (
+              <div className="pedal-card rounded-2xl px-4 py-3">
+                <button
+                  onClick={() => setShowHistory((v) => !v)}
+                  className="w-full flex items-center justify-between text-xs font-bold text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-amber-400" />
+                    ここまでの回答履歴（{history.length} 問）
+                  </span>
+                  {showHistory ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+                {showHistory && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 animate-slide-up">
+                    {history.map((rec, idx) => {
+                      const ansLabel =
+                        ANSWER_OPTIONS.find((o) => o.value === rec.answer)?.label ?? rec.answer;
+                      const badgeTone =
+                        rec.answer === 'yes' || rec.answer === 'probably_yes'
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
+                          : rec.answer === 'no' || rec.answer === 'probably_no'
+                            ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+                            : 'bg-zinc-800 border-white/10 text-zinc-300';
+                      return (
+                        <span
+                          key={`${rec.questionId}-${idx}`}
+                          className={`text-[11px] px-2.5 py-1 rounded-lg border ${badgeTone}`}
+                        >
+                          <span className="font-mono-tech opacity-65 mr-1">Q{idx + 1}</span>
+                          {rec.questionText.slice(0, 18)}
+                          {rec.questionText.length > 18 ? '…' : ''} → <strong>{ansLabel}</strong>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Optional Brain Inspector */}
             {showBrain && (
               <BrainInspector
@@ -860,6 +996,34 @@ export default function App() {
                 entropy={entropy}
                 topQuestions={questionEvaluations}
               />
+            )}
+            {/* Live Trending Gears from Supabase */}
+            {trendingGears.length > 0 && (
+              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    最近みんなが思い浮かべた機材（Live）
+                  </div>
+                  <span className="text-[10px] font-mono-tech text-zinc-500">
+                    Supabase Realtime Archive
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {trendingGears.map((t) => (
+                    <button
+                      key={t.gearId}
+                      onClick={() => setShowCatalog(true)}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <span className="font-bold">{t.gearName}</span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
+                        {t.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -902,9 +1066,24 @@ export default function App() {
                     {currentGuess.brand} • {currentGuess.subCategoryLabel}
                   </div>
                   <h2 className="text-3xl sm:text-4xl font-black text-white mt-1">
-                    {currentGuess.name}
+                    {formatGearDisplayName(currentGuess)}
                   </h2>
                 </div>
+                {inferenceReasons.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-emerald-400 mr-0.5">
+                      🔍 推理の決め手:
+                    </span>
+                    {inferenceReasons.map((reason) => (
+                      <span
+                        key={reason}
+                        className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-200"
+                      >
+                        {reason}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <p className="text-sm text-zinc-300 leading-relaxed">{currentGuess.description}</p>
                 {currentGuess.famousUsers.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -943,6 +1122,34 @@ export default function App() {
                 ちがう！（まだ当てる？）
               </button>
             </div>
+            {/* Live Trending Gears from Supabase */}
+            {trendingGears.length > 0 && (
+              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    最近みんなが思い浮かべた機材（Live）
+                  </div>
+                  <span className="text-[10px] font-mono-tech text-zinc-500">
+                    Supabase Realtime Archive
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {trendingGears.map((t) => (
+                    <button
+                      key={t.gearId}
+                      onClick={() => setShowCatalog(true)}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <span className="font-bold">{t.gearName}</span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
+                        {t.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -982,6 +1189,7 @@ export default function App() {
                     genieWon: true,
                     questionCount: history.length,
                     confidence,
+                    reasons: inferenceReasons,
                   });
                   showToast('X投稿用リザルトカード画像を保存しました！');
                 }}
@@ -1008,6 +1216,34 @@ export default function App() {
                 モード選択へ
               </button>
             </div>
+            {/* Live Trending Gears from Supabase */}
+            {trendingGears.length > 0 && (
+              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    最近みんなが思い浮かべた機材（Live）
+                  </div>
+                  <span className="text-[10px] font-mono-tech text-zinc-500">
+                    Supabase Realtime Archive
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {trendingGears.map((t) => (
+                    <button
+                      key={t.gearId}
+                      onClick={() => setShowCatalog(true)}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <span className="font-bold">{t.gearName}</span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
+                        {t.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1094,6 +1330,34 @@ export default function App() {
                 トップへ戻る
               </button>
             </div>
+            {/* Live Trending Gears from Supabase */}
+            {trendingGears.length > 0 && (
+              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    最近みんなが思い浮かべた機材（Live）
+                  </div>
+                  <span className="text-[10px] font-mono-tech text-zinc-500">
+                    Supabase Realtime Archive
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {trendingGears.map((t) => (
+                    <button
+                      key={t.gearId}
+                      onClick={() => setShowCatalog(true)}
+                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <span className="font-bold">{t.gearName}</span>
+                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
+                        {t.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

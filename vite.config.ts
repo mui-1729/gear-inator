@@ -4,4 +4,16 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'lucide-react'],
+          'vendor-supabase': ['@supabase/supabase-js'],
+          'gear-data-guitars': ['./src/data/guitars.ts', './src/data/guitarsExtra.ts'],
+          'gear-data-effectors': ['./src/data/effectors.ts', './src/data/effectorsExtra.ts'],
+        },
+      },
+    },
+  },
 });

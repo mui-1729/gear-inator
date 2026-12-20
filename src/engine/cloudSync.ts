@@ -8,6 +8,40 @@ export interface GlobalStats {
   bestQuestions: number | null;
 }
 
+export interface TrendingGearEntry {
+  gearId: string;
+  gearName: string;
+  count: number;
+}
+
+/**
+ * 最近みんなが思い浮かべた人気機材 TOP5 を取得
+ */
+export async function fetchTrendingGears(): Promise<TrendingGearEntry[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('play_sessions')
+    .select('gear_id, gear_name')
+    .order('created_at', { ascending: false })
+    .limit(120);
+
+  if (error || !data) return [];
+
+  const counts = new Map<string, TrendingGearEntry>();
+  for (const row of data) {
+    const id = String(row.gear_id);
+    const prev = counts.get(id);
+    if (prev) {
+      prev.count += 1;
+    } else {
+      counts.set(id, { gearId: id, gearName: String(row.gear_name), count: 1 });
+    }
+  }
+  return Array.from(counts.values())
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+}
+
 export interface CommunityVoteMap {
   [gearId: string]: Record<string, { scoreSum: number; voteCount: number }>;
 }
@@ -135,24 +169,16 @@ export async function fetchCommunityFeatureVotes(): Promise<CommunityVoteMap> {
 }
 
 /**
- * 正解確認された回答履歴を集合知投票へ反映する（緩やかなベイズ平滑化）
+ * 正解確認された回答履歴を集合知投票へ原子的に反映する（同時アクセスでも競合しない RPC 使用）
  */
 export async function submitCommunityFeatureVotes(
   gearId: string,
   history: AnswerRecord[],
-  existingVotes: CommunityVoteMap,
+  _existingVotes?: CommunityVoteMap,
 ): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
 
-  const upserts: {
-    gear_id: string;
-    question_id: string;
-    score_sum: number;
-    vote_count: number;
-    updated_at: string;
-  }[] = [];
-
-  const now = new Date().toISOString();
+  const votes: { question_id: string; score: number }[] = [];
   for (const rec of history) {
     if (rec.answer === 'unknown') continue;
     const score =
@@ -163,21 +189,15 @@ export async function submitCommunityFeatureVotes(
           : rec.answer === 'probably_no'
             ? 0.22
             : 0;
-    const prev = existingVotes[gearId]?.[rec.questionId];
-    upserts.push({
-      gear_id: gearId,
-      question_id: rec.questionId,
-      score_sum: Number(((prev?.scoreSum ?? 0) + score).toFixed(4)),
-      vote_count: (prev?.voteCount ?? 0) + 1,
-      updated_at: now,
-    });
+    votes.push({ question_id: rec.questionId, score });
   }
 
-  if (upserts.length === 0) return;
+  if (votes.length === 0) return;
 
-  await supabase
-    .from('gear_feature_votes')
-    .upsert(upserts, { onConflict: 'gear_id,question_id' });
+  await supabase.rpc('record_feature_votes', {
+    p_gear_id: gearId,
+    p_votes: votes,
+  });
 }
 
 /**

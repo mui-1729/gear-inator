@@ -152,7 +152,7 @@ export function getRankedCandidates(
 }
 
 /**
- * 質問の前提条件（scope / requires）が現在の確率分布と整合しているか確認
+ * 質問の前提条件（scope / requires / exclusiveGroup）が現在の確率分布・履歴と整合しているか確認
  */
 function isQuestionEligible(
   question: Question,
@@ -160,8 +160,14 @@ function isQuestionEligible(
   probs: Record<string, number>,
   mode: GameMode,
   askedIds: Set<string>,
+  confirmedExclusiveGroups: Set<string>,
 ): boolean {
   if (askedIds.has(question.id)) return false;
+
+  // 相互排他グループで既に「はい」と確定済みなら同グループの冗長質問をスキップ
+  if (question.exclusiveGroup && confirmedExclusiveGroups.has(question.exclusiveGroup)) {
+    return false;
+  }
 
   // モード限定時は is_guitar を聞かない
   if (mode !== 'all' && question.id === 'is_guitar') return false;
@@ -206,8 +212,21 @@ export function evaluateCandidateQuestions(
   mode: GameMode,
   history: AnswerRecord[],
   excludedIds: string[] = [],
+  relaxExclusive = false,
 ): QuestionEvaluation[] {
   const askedIds = new Set(history.map((h) => h.questionId));
+  const confirmedExclusiveGroups = new Set<string>();
+  if (!relaxExclusive) {
+    for (const rec of history) {
+      if (rec.answer === 'yes') {
+        const q = QUESTION_MAP[rec.questionId];
+        if (q?.exclusiveGroup) {
+          confirmedExclusiveGroups.add(q.exclusiveGroup);
+        }
+      }
+    }
+  }
+
   const currentEntropy = calculateEntropy(probs);
   const excluded = new Set(excludedIds);
 
@@ -218,7 +237,18 @@ export function evaluateCandidateQuestions(
   const evaluations: QuestionEvaluation[] = [];
 
   for (const question of QUESTIONS) {
-    if (!isQuestionEligible(question, items, probs, mode, askedIds)) continue;
+    if (
+      !isQuestionEligible(
+        question,
+        items,
+        probs,
+        mode,
+        askedIds,
+        confirmedExclusiveGroups,
+      )
+    ) {
+      continue;
+    }
 
     // 2値（yes / no）で期待事後エントロピーを高速・正確に評価
     let pYes = 0;
@@ -260,21 +290,43 @@ export function evaluateCandidateQuestions(
     // ほとんど候補を分けられない無意味な質問はスキップ
     if (rawIG < 0.002) continue;
 
-    // 序盤（0〜4問目）のみ priority 係数を軽く掛けて自然な大分類から入るようにする
+    // 序盤（0〜4問目）のみ priority 係数を軽く掛け、客観的で答えやすい質問（ease）を優先する
     const earlyWeight =
       history.length < 4 && question.priority
         ? 1 + (question.priority - 1) * (1 - history.length / 4)
         : 1;
+    const easeWeight = question.ease ?? 1.0;
 
     evaluations.push({
       question,
-      informationGain: rawIG * earlyWeight,
+      informationGain: rawIG * earlyWeight * easeWeight,
       expectedYesProb: normPYes,
     });
   }
 
   evaluations.sort((a, b) => b.informationGain - a.informationGain);
   return evaluations;
+}
+
+/**
+ * 魔人がなぜこの機材だと推理したか、回答履歴と強く一致した特徴ラベルを抽出する
+ */
+export function extractInferenceReasons(gear: GearItem, history: AnswerRecord[]): string[] {
+  const reasons: { label: string; score: number }[] = [];
+  for (const rec of history) {
+    if (rec.answer !== 'yes' && rec.answer !== 'probably_yes') continue;
+    const q = QUESTION_MAP[rec.questionId];
+    if (!q || !q.shortLabel || q.id === 'is_guitar') continue;
+    const f = getFeatureValue(gear, q);
+    if (f >= 0.6) {
+      reasons.push({
+        label: q.shortLabel,
+        score: f * (rec.answer === 'yes' ? 1.2 : 0.9),
+      });
+    }
+  }
+  reasons.sort((a, b) => b.score - a.score);
+  return reasons.slice(0, 5).map((r) => r.label);
 }
 
 export function selectNextQuestion(

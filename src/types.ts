@@ -23,6 +23,12 @@ export interface Question {
   requires?: QuestionRequirement[];
   /** Optional priority boost for broad opening questions */
   priority?: number;
+  /** Mutually exclusive group: if user answers 'yes' to one, skip others on 1st attempt */
+  exclusiveGroup?: string;
+  /** Objective answerability weight (>1 = easy/objective, <1 = subjective/debatable) */
+  ease?: number;
+  /** Short badge label shown in "why the genie guessed this" summary */
+  shortLabel?: string;
 }
 
 export type GearSubCategory =

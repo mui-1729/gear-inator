@@ -19,15 +19,19 @@ export function buildXShareUrl(params: {
   let text = '';
 
   if (genieWon && gear) {
-    text = `🎸 ギアネイターに頭の中の機材を見抜かれた！\n\n` +
+    text =
+      `🎸 ギアネイターに頭の中の機材を見抜かれた！\n\n` +
       `【${formatGearDisplayName(gear)}】をわずか ${questionCount} 問でズバリ的中！⚡\n` +
       `魔人の推論力がヤバすぎる…！\n\n` +
+      `https://gear-inator.s1f102503015.workers.dev\n` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   } else {
     const label = customName || gear?.name || '秘密の機材';
-    text = `🏆 ギアネイターに完全勝利した！\n\n` +
+    text =
+      `🏆 ギアネイターに完全勝利した！\n\n` +
       `魔人は【${label}】を ${questionCount} 問かけても当てられなかったぞ！🔥\n` +
       `新たな機材を魔人に叩き込んでおいた！\n\n` +
+      `https://gear-inator.s1f102503015.workers.dev\n` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   }
 
@@ -42,9 +46,10 @@ export function downloadResultCardPng(params: {
   genieWon: boolean;
   questionCount: number;
   confidence: number;
+  reasons?: string[];
   customName?: string;
 }): void {
-  const { gear, genieWon, questionCount, confidence, customName } = params;
+  const { gear, genieWon, questionCount, confidence, reasons = [], customName } = params;
   const width = 1200;
   const height = 630;
   const canvas = document.createElement('canvas');
@@ -55,114 +60,179 @@ export function downloadResultCardPng(params: {
 
   // Background gradient
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#0c0c12');
-  bg.addColorStop(0.5, '#171420');
-  bg.addColorStop(1, '#0b0e13');
+  bg.addColorStop(0, '#09090e');
+  bg.addColorStop(0.55, '#161321');
+  bg.addColorStop(1, '#090d12');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   // Accent radial glow
   const accent = gear?.colorHex || (genieWon ? '#f59e0b' : '#10b981');
-  const glow = ctx.createRadialGradient(width * 0.78, height * 0.45, 30, width * 0.78, height * 0.45, 420);
-  glow.addColorStop(0, `${accent}44`);
+  const glow = ctx.createRadialGradient(
+    width * 0.8,
+    height * 0.44,
+    30,
+    width * 0.8,
+    height * 0.44,
+    430,
+  );
+  glow.addColorStop(0, `${accent}55`);
   glow.addColorStop(1, 'transparent');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle grid dots
-  ctx.fillStyle = 'rgba(255,255,255,0.04)';
-  for (let x = 24; x < width; x += 32) {
-    for (let y = 24; y < height; y += 32) {
+  // Subtle pedalboard dot grid
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let x = 24; x < width; x += 28) {
+    for (let y = 24; y < height; y += 28) {
       ctx.fillRect(x, y, 2, 2);
     }
   }
 
-  // Outer pedal-chassis border
-  ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+  // Outer pedal chassis frame + corner screws
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.38)';
   ctx.lineWidth = 3;
-  roundRect(ctx, 28, 28, width - 56, height - 56, 24);
+  roundRect(ctx, 26, 26, width - 52, height - 52, 24);
   ctx.stroke();
 
-  // Header badge
-  ctx.fillStyle = genieWon ? 'rgba(245, 158, 11, 0.18)' : 'rgba(16, 185, 129, 0.18)';
-  roundRect(ctx, 70, 68, 360, 46, 23);
+  const screws = [
+    [52, 52],
+    [width - 52, 52],
+    [52, height - 52],
+    [width - 52, height - 52],
+  ];
+  for (const [sx, sy] of screws) {
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#52525b';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Status badge with glowing LED
+  ctx.fillStyle = genieWon ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.16)';
+  roundRect(ctx, 74, 62, 390, 44, 22);
   ctx.fill();
   ctx.strokeStyle = genieWon ? '#f59e0b' : '#10b981';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
+  ctx.fillStyle = genieWon ? '#ef4444' : '#10b981';
+  ctx.beginPath();
+  ctx.arc(98, 84, 6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = genieWon ? '#fbbf24' : '#34d399';
-  ctx.font = 'bold 20px "Noto Sans JP", sans-serif';
+  ctx.font = 'bold 19px "Noto Sans JP", sans-serif';
+  ctx.fillText(genieWon ? 'GENIE READ YOUR MIND!' : 'PLAYER VICTORY!', 116, 91);
+
+  // Brand + Subcategory
+  ctx.fillStyle = '#a1a1aa';
+  ctx.font = 'bold 24px "Noto Sans JP", sans-serif';
   ctx.fillText(
-    genieWon ? '⚡ GENIE READ YOUR MIND!' : '🏆 PLAYER VICTORY!',
-    94,
-    98,
+    gear ? `${gear.brand}  •  ${gear.subCategoryLabel}` : 'CUSTOM GEAR CHALLENGE',
+    74,
+    158,
   );
 
-  // Brand + Title
-  ctx.fillStyle = '#a1a1aa';
-  ctx.font = 'bold 26px "Noto Sans JP", sans-serif';
-  ctx.fillText(gear ? `${gear.brand}  •  ${gear.subCategoryLabel}` : 'CUSTOM GEAR', 70, 175);
-
-  const mainTitle = gear ? gear.name : customName || '未知の機材';
+  // Main Gear Name
+  const mainTitle = gear ? formatGearDisplayName(gear) : customName || '未知の機材';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 58px "Noto Sans JP", sans-serif';
-  const lines = wrapText(ctx, mainTitle, 740);
+  ctx.font = '900 54px "Noto Sans JP", sans-serif';
+  const lines = wrapText(ctx, mainTitle, 720);
   lines.slice(0, 2).forEach((line, idx) => {
-    ctx.fillText(line, 70, 248 + idx * 70);
+    ctx.fillText(line, 74, 226 + idx * 66);
   });
 
-  // Stats pills
-  const statsY = lines.length > 1 ? 378 : 325;
-  drawStatBox(ctx, 70, statsY, 220, 96, 'QUESTIONS', `${questionCount} 問`, '#f59e0b');
+  // Reasoning tags pill row
+  const tagY = lines.length > 1 ? 320 : 264;
+  if (reasons.length > 0) {
+    let cursorX = 74;
+    ctx.font = 'bold 17px "Noto Sans JP", sans-serif';
+    for (const r of reasons.slice(0, 4)) {
+      const label = `#${r}`;
+      const tw = ctx.measureText(label).width + 26;
+      if (cursorX + tw > 820) break;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      roundRect(ctx, cursorX, tagY, tw, 34, 17);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#e4e4e7';
+      ctx.fillText(label, cursorX + 13, tagY + 23);
+      cursorX += tw + 10;
+    }
+  }
+
+  // Stats boxes
+  const statsY = reasons.length > 0 ? tagY + 54 : tagY + 12;
+  drawStatBox(ctx, 74, statsY, 210, 94, 'QUESTIONS', `${questionCount} 問`, '#f59e0b');
   drawStatBox(
     ctx,
-    314,
+    304,
     statsY,
-    250,
-    96,
+    240,
+    94,
     genieWon ? 'MATCH RATE' : 'RESULT',
-    genieWon ? `${Math.max(82, confidence)}%` : '魔人を撃破',
+    genieWon ? `${Math.max(85, confidence)}%` : '魔人を撃破',
     genieWon ? '#10b981' : '#38bdf8',
   );
   if (gear) {
-    drawStatBox(ctx, 588, statsY, 240, 96, 'ERA', gear.era, '#a78bfa');
+    drawStatBox(ctx, 564, statsY, 240, 94, 'ERA', gear.era.slice(0, 12), '#c084fc');
   }
 
-  // Color swatch + visual emblem on right
+  // Right visual pedal/guitar emblem card
   ctx.save();
-  ctx.translate(985, 295);
-  ctx.fillStyle = '#18181f';
+  ctx.translate(990, 285);
+  ctx.fillStyle = '#14141c';
   ctx.strokeStyle = accent;
   ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(0, 0, 128, 0, Math.PI * 2);
+  roundRect(ctx, -124, -155, 248, 310, 28);
   ctx.fill();
   ctx.stroke();
 
+  // Inner accent glow circle
   ctx.fillStyle = accent;
+  ctx.globalAlpha = 0.2;
   ctx.beginPath();
-  ctx.arc(0, 0, 96, 0, Math.PI * 2);
-  ctx.globalAlpha = 0.22;
+  ctx.arc(0, -18, 86, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
+  // Pedal LED & knobs decoration
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(0, -125, 6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 72px sans-serif';
+  ctx.font = '900 84px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(gear?.category === 'guitar' ? '🎸' : '🎛️', 0, 4);
+  ctx.fillText(gear?.category === 'guitar' ? '🎸' : '🎛️', 0, -16);
+
+  ctx.fillStyle = '#d4d4d8';
+  ctx.font = 'bold 17px "Noto Sans JP", sans-serif';
+  ctx.fillText(gear?.category === 'guitar' ? 'GUITAR ARCHIVE' : 'PEDAL ARCHIVE', 0, 96);
+
+  ctx.fillStyle = accent;
+  ctx.font = '900 15px sans-serif';
+  ctx.fillText('VERIFIED BY GEAR-INATOR', 0, 124);
   ctx.restore();
 
   // Footer
   ctx.fillStyle = '#71717a';
-  ctx.font = 'bold 22px "Noto Sans JP", sans-serif';
-  ctx.fillText('GEAR-INATOR  |  ギター＆エフェクターの魔人', 70, 562);
+  ctx.font = 'bold 21px "Noto Sans JP", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('GEAR-INATOR  |  ギター＆エフェクターの魔人（285機種収録）', 74, 566);
 
   ctx.fillStyle = '#f59e0b';
   ctx.font = 'bold 20px "Noto Sans JP", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('#ギアネイター #ギター #エフェクター', width - 70, 562);
+  ctx.fillText('#ギアネイター #ギター #エフェクター', width - 74, 566);
 
   const link = document.createElement('a');
   const safeSlug = (gear?.id || 'result').replace(/[^a-z0-9_-]/gi, '_');
@@ -181,7 +251,7 @@ function drawStatBox(
   value: string,
   accent: string,
 ) {
-  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fillStyle = 'rgba(255,255,255,0.045)';
   roundRect(ctx, x, y, w, h, 16);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -189,12 +259,12 @@ function drawStatBox(
   ctx.stroke();
 
   ctx.fillStyle = '#a1a1aa';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(label, x + 22, y + 32);
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText(label, x + 20, y + 30);
 
   ctx.fillStyle = accent;
-  ctx.font = '900 34px "Noto Sans JP", sans-serif';
-  ctx.fillText(value, x + 22, y + 76);
+  ctx.font = '900 32px "Noto Sans JP", sans-serif';
+  ctx.fillText(value, x + 20, y + 74);
 }
 
 function roundRect(
