@@ -17,12 +17,12 @@ export const BrainInspector: React.FC<BrainInspectorProps> = ({
 
   return (
     <div className="pedal-card rounded-2xl p-4 text-xs space-y-3 animate-slide-up border-amber-500/20">
-      <div className="flex items-center justify-between border-b border-white/10 pb-2">
-        <div className="flex items-center gap-2 font-bold text-amber-300">
-          <BrainCircuit className="w-4 h-4" />
-          魔人の思考回路（ベイズ事後確率 & 情報エントロピー）
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div className="flex items-center gap-2 font-bold text-amber-300 min-w-0">
+          <BrainCircuit className="w-4 h-4 shrink-0" />
+          <span className="truncate">魔人の思考回路（ベイズ事後確率 & 情報エントロピー）</span>
         </div>
-        <span className="font-mono-tech text-zinc-400">
+        <span className="font-mono-tech text-zinc-400 whitespace-nowrap shrink-0">
           H = <strong className="text-emerald-400">{entropy.toFixed(2)}</strong> bits
         </span>
       </div>

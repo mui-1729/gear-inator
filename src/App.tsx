@@ -209,6 +209,7 @@ export default function App() {
 
   // UI toggles
   const [showCatalog, setShowCatalog] = useState(false);
+  const [catalogInitialGearId, setCatalogInitialGearId] = useState<string | null>(null);
   const [showBrain, setShowBrain] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [soundMuted, setSoundMutedState] = useState<boolean>(() => isSoundMuted());
@@ -551,53 +552,58 @@ export default function App() {
     <div className="min-h-screen flex flex-col text-zinc-100">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0b0f]/85 backdrop-blur-xl">
-        <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
           <button
             onClick={() => setPhase('home')}
-            className="flex items-center gap-2.5 group cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 group cursor-pointer shrink-0 min-h-[40px]"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-zinc-950 font-black shadow-lg shadow-amber-500/20">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-zinc-950 font-black shadow-lg shadow-amber-500/20 shrink-0">
               <Zap className="w-5 h-5 fill-zinc-950" />
             </div>
             <div className="text-left">
-              <div className="font-display font-black tracking-wider text-sm sm:text-base text-white group-hover:text-amber-300 transition">
+              <div className="font-display font-black tracking-wider text-sm sm:text-base text-white group-hover:text-amber-300 transition whitespace-nowrap">
                 GEAR-INATOR
               </div>
-              <div className="text-[10px] text-zinc-400 -mt-0.5 hidden sm:block">
+              <div className="text-[10px] text-zinc-400 -mt-0.5 hidden sm:block whitespace-nowrap">
                 ギター＆エフェクターの魔人
               </div>
             </div>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {phase === 'playing' && (
               <button
                 onClick={() => setShowBrain((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   showBrain
                     ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
                     : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-white'
                 }`}
                 title="ベイズ推論と情報エントロピーをリアルタイム表示"
+                aria-label="魔人の思考をのぞく"
               >
-                <BrainCircuit className="w-3.5 h-3.5" />
+                <BrainCircuit className="w-4 h-4 shrink-0" />
                 <span className="hidden sm:inline">思考をのぞく</span>
               </button>
             )}
             <button
               onClick={toggleSound}
-              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-amber-300 transition cursor-pointer"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-amber-300 transition cursor-pointer shrink-0"
               title={soundMuted ? '効果音ONにする' : '効果音をミュート'}
               aria-label={soundMuted ? '効果音ONにする' : '効果音をミュート'}
             >
               {soundMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <button
-              onClick={() => setShowCatalog(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+              onClick={() => {
+                setCatalogInitialGearId(null);
+                setShowCatalog(true);
+              }}
+              className="min-h-[40px] px-2.5 sm:px-3 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              aria-label="収録機材図鑑を開く"
             >
-              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-              図鑑
+              <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="hidden sm:inline">図鑑</span>
               <span className="font-mono-tech text-[11px] text-amber-300">
                 {discoveredIds.length}/{allGears.length}
               </span>
@@ -645,10 +651,14 @@ export default function App() {
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <GenieCharacter mood="idle" size="lg" />
                 <div className="flex-1 text-center md:text-left space-y-3">
-                  <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-                    頭の中の<span className="text-amber-400 inline-block whitespace-nowrap">ギター＆エフェクター</span>、
-                    <br className="hidden sm:inline" />
-                    魔人がズバリ当てます。
+                  <h1 className="text-xl sm:text-4xl font-black tracking-tight text-white leading-snug sm:leading-tight">
+                    頭の中の
+                    <span className="text-amber-400 inline-block whitespace-nowrap">
+                      ギター＆エフェクター
+                    </span>
+                    、
+                    <br />
+                    <span className="inline-block whitespace-nowrap">魔人がズバリ当てます。</span>
                   </h1>
                   <p className="text-sm text-zinc-300 leading-relaxed">
                     エレキ・アコギ・クラシック・変形ギターから、定番オーバードライブ、変態ファズ、空間系、最新マルチ＆プロファイラーまで
@@ -733,7 +743,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={rollRandomGear}
-                    className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer"
+                    className="min-h-[40px] px-3.5 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition cursor-pointer whitespace-nowrap"
                   >
                     1つ引く
                   </button>
@@ -821,8 +831,11 @@ export default function App() {
                   {trendingGears.map((t) => (
                     <button
                       key={t.gearId}
-                      onClick={() => setShowCatalog(true)}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setCatalogInitialGearId(t.gearId);
+                        setShowCatalog(true);
+                      }}
+                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <span className="font-bold">{t.gearName}</span>
                       <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
@@ -889,16 +902,17 @@ export default function App() {
                 <button
                   onClick={handleUndo}
                   disabled={undoStack.length === 0}
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-zinc-300 flex items-center gap-1 transition cursor-pointer"
+                  className="min-h-[40px] px-3 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-zinc-300 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                   title="1つ前の質問に戻る (Zキー)"
                 >
-                  <Undo2 className="w-3.5 h-3.5" />
+                  <Undo2 className="w-4 h-4" />
                   戻る
                 </button>
                 <button
                   onClick={() => setPhase('home')}
-                  className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-white transition cursor-pointer"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-white transition cursor-pointer"
                   title="トップへ戻る"
+                  aria-label="トップへ戻る"
                 >
                   <Home className="w-4 h-4" />
                 </button>
@@ -934,10 +948,12 @@ export default function App() {
                   <button
                     key={opt.value}
                     onClick={() => handleAnswer(opt.value)}
-                    className={`relative py-3.5 sm:py-4 px-3 rounded-2xl border font-bold text-sm transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-between sm:justify-center gap-1 ${opt.style}`}
+                    className={`relative min-h-[48px] py-3 sm:py-4 px-4 sm:px-2 rounded-2xl border font-bold transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-center gap-1 ${opt.style}`}
                   >
-                    <span className="text-base font-black">{opt.label}</span>
-                    <span className="font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
+                    <span className="text-sm md:text-base font-black whitespace-nowrap">
+                      {opt.label}
+                    </span>
+                    <span className="hidden sm:inline-block font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
                       KEY {opt.keyHint}
                     </span>
                   </button>
@@ -947,10 +963,10 @@ export default function App() {
 
             {/* Collapsible Answer History Timeline */}
             {history.length > 0 && (
-              <div className="pedal-card rounded-2xl px-4 py-3">
+              <div className="pedal-card rounded-2xl px-4 py-1.5">
                 <button
                   onClick={() => setShowHistory((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-bold text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                  className="w-full min-h-[44px] flex items-center justify-between text-xs font-bold text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5 text-amber-400" />
@@ -1013,8 +1029,11 @@ export default function App() {
                   {trendingGears.map((t) => (
                     <button
                       key={t.gearId}
-                      onClick={() => setShowCatalog(true)}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setCatalogInitialGearId(t.gearId);
+                        setShowCatalog(true);
+                      }}
+                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <span className="font-bold">{t.gearName}</span>
                       <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
@@ -1138,8 +1157,11 @@ export default function App() {
                   {trendingGears.map((t) => (
                     <button
                       key={t.gearId}
-                      onClick={() => setShowCatalog(true)}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setCatalogInitialGearId(t.gearId);
+                        setShowCatalog(true);
+                      }}
+                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <span className="font-bold">{t.gearName}</span>
                       <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
@@ -1232,8 +1254,11 @@ export default function App() {
                   {trendingGears.map((t) => (
                     <button
                       key={t.gearId}
-                      onClick={() => setShowCatalog(true)}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setCatalogInitialGearId(t.gearId);
+                        setShowCatalog(true);
+                      }}
+                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <span className="font-bold">{t.gearName}</span>
                       <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
@@ -1346,8 +1371,11 @@ export default function App() {
                   {trendingGears.map((t) => (
                     <button
                       key={t.gearId}
-                      onClick={() => setShowCatalog(true)}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
+                      onClick={() => {
+                        setCatalogInitialGearId(t.gearId);
+                        setShowCatalog(true);
+                      }}
+                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <span className="font-bold">{t.gearName}</span>
                       <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
@@ -1370,9 +1398,13 @@ export default function App() {
       {/* Catalog Modal */}
       <CatalogModal
         open={showCatalog}
-        onClose={() => setShowCatalog(false)}
+        onClose={() => {
+          setShowCatalog(false);
+          setCatalogInitialGearId(null);
+        }}
         items={allGears}
         discoveredIds={discoveredIds}
+        initialGearId={catalogInitialGearId}
         onDeleteCustom={handleDeleteCustom}
       />
     </div>
