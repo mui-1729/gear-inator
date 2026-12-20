@@ -354,7 +354,7 @@ const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
   g_headless: ['g_hollow', 'g_semi_hollow', 'g_full_hollow'],
   // ギターブランド → 国籍・他ブランドは自明/矛盾
   g_brand_fender: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_gibson: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_gibson: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_bolt_on', 'g_brand_fender', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
   g_brand_prs: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
   g_brand_ibanez: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
   g_brand_yamaha: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
@@ -378,7 +378,7 @@ const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
   e_is_tremolo: ['e_is_flanger', 'e_sub_chorus_vib', 'e_sub_phase_flange'],
   e_is_autowah: ['e_has_treadle'],
   // エフェクターブランド → 国籍・他ブランドは自明/矛盾
-  e_brand_boss: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_boss: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_boss_pedal_switch', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
   e_brand_ehx: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
   e_brand_mxr_dunlop: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
   e_brand_ibanez_maxon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
