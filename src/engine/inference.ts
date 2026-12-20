@@ -6,34 +6,163 @@ import type {
   InferenceSnapshot,
   Question,
   QuestionEvaluation,
+  QuestionStrictness,
   RankedCandidate,
 } from '../types';
 import { QUESTION_MAP, QUESTIONS } from '../data/questions.ts';
 
 /**
- * 回答値ごとの尤度モデル（ベイズ推論の核）
- * アイテムの特徴値 f ∈ [0, 1] とユーザーの回答 answer から P(answer | item) を算出する。
- * ソフトな確率モデル（ノイズ許容値あり）にすることで、
- * ユーザーの勘違いや曖昧な記憶があっても候補が即0にならず回復できる。
+ * 本家アキネーター式の事前確率（人気度／メジャー度）重み
+ * 超王道・定番ほど事前確率を高めに設定し、うろ覚え時に無名マニアック機へ誤爆するのを防ぐ。
+ * 緩やかな傾斜（最大約5倍）に留めているため、マニアック機も特徴が一致すれば数問で逆転して100%的中する。
  */
-export function computeLikelihood(featureValue: number, answer: AnswerValue): number {
+const S_TIER_POPULAR_IDS = new Set<string>([
+  // Ultra-iconic guitars
+  'fender-stratocaster',
+  'fender-telecaster',
+  'fender-jazzmaster',
+  'fender-jaguar',
+  'fender-mustang',
+  'gibson-les-paul-standard',
+  'gibson-les-paul-custom',
+  'gibson-sg-standard',
+  'gibson-es-335',
+  'gibson-flying-v',
+  'gibson-explorer',
+  'prs-custom-24',
+  'prs-silver-sky',
+  'ibanez-rg',
+  'yamaha-pacifica',
+  'martin-d28',
+  'gibson-j45',
+  'taylor-814ce',
+  'classical-guitar',
+  'extra_g_squier_strat',
+  'extra_g_epiphone_lp_standard',
+  'extra_g_gibson_lp_studio',
+  // Ultra-iconic effectors
+  'eff-ibanez-ts9',
+  'eff-ibanez-ts808',
+  'eff-boss-sd1',
+  'eff-boss-bd2',
+  'eff-boss-ds1',
+  'eff-boss-mt2',
+  'eff-boss-dd3',
+  'eff-boss-rv6',
+  'eff-boss-ce2',
+  'eff-boss-ge7',
+  'eff-boss-tu3',
+  'eff-boss-rc5',
+  'eff-boss-gt1000',
+  'eff-proco-rat2',
+  'eff-ehx-big-muff',
+  'eff-fuzz-face',
+  'eff-klon-centaur',
+  'eff-fulltone-ocd',
+  'eff-vemuram-jan-ray',
+  'eff-xotic-ep-booster',
+  'eff-mxr-carbon-copy',
+  'eff-mxr-phase90',
+  'eff-mxr-dyna-comp',
+  'eff-ehx-small-clone',
+  'eff-strymon-bigsky',
+  'eff-strymon-bluesky',
+  'eff-strymon-timeline',
+  'eff-strymon-iridium',
+  'eff-dunlop-crybaby',
+  'eff-vox-v847',
+  'eff-digitech-whammy',
+  'eff-line6-helix',
+  'eff-neural-quad-cortex',
+  'eff-kemper-profiler',
+  'eff-fractal-axefx3',
+  'eff-zoom-ms50g',
+  'eff-zoom-g1four',
+  'eff-tc-ditto',
+  'extra_e_boss_ds2',
+  'extra_e_boss_dd8',
+  'extra_e_boss_rc1',
+  'extra_e_boss_me90',
+  'extra_e_ibanez_ts_mini',
+  'extra_e_ibanez_wh10',
+  'extra_e_strymon_flint',
+  'extra_e_strymon_cloudburst',
+  'extra_e_korg_pitchblack',
+  'extra_e_line6_hx_stomp',
+  'extra_e_tc_polytune3',
+  'extra_e_boss_ce2w',
+  'extra_e_boss_od3',
+]);
+
+const NICHE_LOW_PRIOR_IDS = new Set<string>([
+  'extra_g_gibson_moderne',
+  'extra_g_teisco_spectrum5',
+  'extra_g_airline_59_2p',
+  'extra_g_eastwood_sidejack',
+  'extra_g_hagstrom_viking',
+  'extra_g_lowden_f32',
+  'extra_g_collings_d2h',
+  'extra_g_vigier_excalibur',
+  'extra_g_caparison_horus',
+  'extra_e_beetronics_swarm',
+  'extra_e_eqd_data_corrupter',
+  'extra_e_dod_fx69_grunge',
+  'extra_e_catalinbread_sabbra',
+  'extra_e_gamechanger_plus',
+  'extra_e_meris_ottobit',
+]);
+
+export function getItemPriorWeight(item: GearItem): number {
+  if (item.isCustom) return 1.8;
+  if (S_TIER_POPULAR_IDS.has(item.id)) return 3.0;
+  if (NICHE_LOW_PRIOR_IDS.has(item.id)) return 0.5;
+  // Base pack items (core classics) slightly higher prior than extended niche pack
+  if (!item.id.startsWith('extra_')) return 1.6;
+  return 0.95;
+}
+
+/**
+ * 質問厳格度別のソフト尤度テーブル
+ * 人間が迷いやすい・感覚が割れやすい質問（soft）はペナルティを緩やかに抑え、
+ * 2〜3問ズレても本命が落ちないようにする。
+ */
+function getStrictnessParams(strictness: QuestionStrictness = 'medium'): {
+  yesMin: number;
+  probMin: number;
+} {
+  switch (strictness) {
+    case 'absolute':
+      return { yesMin: 0.03, probMin: 0.18 };
+    case 'hard':
+      return { yesMin: 0.1, probMin: 0.25 };
+    case 'medium':
+      return { yesMin: 0.18, probMin: 0.32 };
+    case 'soft':
+      return { yesMin: 0.28, probMin: 0.38 };
+  }
+}
+
+export function computeRawLikelihood(
+  featureValue: number,
+  answer: AnswerValue,
+  strictness: QuestionStrictness = 'medium',
+): number {
   const f = Math.max(0, Math.min(1, featureValue));
+  const { yesMin, probMin } = getStrictnessParams(strictness);
+  const yesSpan = 1 - 2 * yesMin;
+  const probSpan = 1 - 2 * probMin;
+
   switch (answer) {
     case 'yes':
-      // f=1 -> 0.93, f=0.5 -> 0.50, f=0 -> 0.07
-      return 0.07 + 0.86 * f;
+      return yesMin + yesSpan * f;
     case 'probably_yes':
-      // f=1 -> 0.78, f=0.5 -> 0.52, f=0 -> 0.26
-      return 0.26 + 0.52 * f;
+      return probMin + probSpan * f;
     case 'unknown':
-      // わからない場合は情報量ほぼ中立（わずかに曖昧特徴(0.5)を優遇）
-      return 0.45 + 0.1 * (1 - Math.abs(f - 0.5) * 2);
+      return 0.48 + 0.04 * (1 - Math.abs(f - 0.5) * 2);
     case 'probably_no':
-      // f=0 -> 0.78, f=0.5 -> 0.52, f=1 -> 0.26
-      return 0.26 + 0.52 * (1 - f);
+      return probMin + probSpan * (1 - f);
     case 'no':
-      // f=0 -> 0.93, f=0.5 -> 0.50, f=1 -> 0.07
-      return 0.07 + 0.86 * (1 - f);
+      return yesMin + yesSpan * (1 - f);
   }
 }
 
@@ -42,6 +171,39 @@ export function getFeatureValue(item: GearItem, question: Question): number {
     return item.features[question.id];
   }
   return question.defaultValue;
+}
+
+/**
+ * 【重要】条件付き尤度（Conditional Likelihood）
+ * scope 外のアイテム（例：エフェクター質問に対するギター）や、
+ * requires 前提を満たさないアイテム（例：歪みサブ質問に対する空間系ペダル）には
+ * 「いいえ」の一致ボーナスを絶対に与えず中立 (0.5) を返す。
+ * これにより「いいえ」連打で別カテゴリが復活するバグを数学的に完全根絶する。
+ */
+export function computeItemLikelihood(
+  item: GearItem,
+  question: Question,
+  answer: AnswerValue,
+): number {
+  if (question.scope === 'guitar' && item.category !== 'guitar') {
+    return 0.5;
+  }
+  if (question.scope === 'effector' && item.category !== 'effector') {
+    return 0.5;
+  }
+
+  if (question.requires && question.requires.length > 0) {
+    for (const req of question.requires) {
+      const reqQ = QUESTION_MAP[req.featureId];
+      if (!reqQ) continue;
+      const reqVal = getFeatureValue(item, reqQ);
+      if (req.expected === 'yes' && reqVal < 0.35) return 0.5;
+      if (req.expected === 'no' && reqVal > 0.65) return 0.5;
+    }
+  }
+
+  const f = getFeatureValue(item, question);
+  return computeRawLikelihood(f, answer, question.strictness ?? 'medium');
 }
 
 export function filterItemsByMode(items: GearItem[], mode: GameMode): GearItem[] {
@@ -54,11 +216,23 @@ export function initializeProbabilities(
   excludedIds: string[] = [],
 ): Record<string, number> {
   const excluded = new Set(excludedIds);
-  const active = items.filter((it) => !excluded.has(it.id));
   const probs: Record<string, number> = {};
-  const uniform = active.length > 0 ? 1 / active.length : 0;
+  let totalWeight = 0;
+
   for (const item of items) {
-    probs[item.id] = excluded.has(item.id) ? 0 : uniform;
+    if (excluded.has(item.id)) {
+      probs[item.id] = 0;
+    } else {
+      const w = getItemPriorWeight(item);
+      probs[item.id] = w;
+      totalWeight += w;
+    }
+  }
+
+  if (totalWeight > 0) {
+    for (const id in probs) {
+      probs[id] /= totalWeight;
+    }
   }
   return probs;
 }
@@ -104,15 +278,13 @@ export function updateProbabilities(
       continue;
     }
     const prior = currentProbs[item.id] ?? 0;
-    const f = getFeatureValue(item, question);
-    const likelihood = computeLikelihood(f, answer);
+    const likelihood = computeItemLikelihood(item, question, answer);
     const posterior = prior * likelihood;
     nextProbs[item.id] = posterior;
     sum += posterior;
   }
 
   if (sum <= 1e-18) {
-    // 極端な矛盾回答があった場合は一様分布にソフトリセットせず、少し戻す
     return initializeProbabilities(items, excludedIds);
   }
 
@@ -152,7 +324,71 @@ export function getRankedCandidates(
 }
 
 /**
- * 質問の前提条件（scope / requires / exclusiveGroup）が現在の確率分布・履歴と整合しているか確認
+ * 論理的包含・矛盾スキップ表（IMPLIES_SKIP_ON_YES）
+ * ある質問に「はい」または「たぶんはい」と答えた時点で、
+ * 論理的に矛盾する質問（例：2000年代以降→1980年代以前）や
+ * 自明・包含される質問（例：BOSS→日本発祥／米国発祥、マルチ→デジタル）を二度と出さない。
+ * これらはリトライ中（2〜3回目推測）でも絶対に出題しない。
+ */
+const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
+  // 年代（相互矛盾）
+  is_modern_2000s: ['is_vintage_classic'],
+  is_vintage_classic: ['is_modern_2000s'],
+  // 価格帯（相互矛盾）
+  is_high_end: ['is_budget_friendly'],
+  is_budget_friendly: ['is_high_end'],
+  // 国籍（相互矛盾）
+  origin_usa: ['origin_japan', 'origin_uk_eu'],
+  origin_japan: ['origin_usa', 'origin_uk_eu'],
+  origin_uk_eu: ['origin_usa', 'origin_japan'],
+  // ギター構造の相互矛盾・包含
+  g_electric: ['g_acoustic', 'g_nylon', 'g_dreadnought', 'g_ele_aco', 'g_aco_decorative'],
+  g_acoustic: ['g_electric', 'g_nylon'],
+  g_nylon: ['g_electric', 'g_acoustic', 'g_dreadnought'],
+  g_single_cut: ['g_double_cut'],
+  g_double_cut: ['g_single_cut'],
+  g_semi_hollow: ['g_full_hollow', 'g_hollow'],
+  g_full_hollow: ['g_semi_hollow', 'g_hollow'],
+  g_single_pu: ['g_pu_3pu'],
+  g_pu_3pu: ['g_single_pu'],
+  g_headless: ['g_hollow', 'g_semi_hollow', 'g_full_hollow'],
+  // ギターブランド → 国籍・他ブランドは自明/矛盾
+  g_brand_fender: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_gibson: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_prs: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_ibanez: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_yamaha: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_martin_taylor: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
+  g_brand_gretsch_rick: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_boutique_metal'],
+  // エフェクター形状・ノブ数の相互矛盾
+  e_simple_knobs: ['e_many_knobs'],
+  e_many_knobs: ['e_simple_knobs'],
+  e_form_mini: ['e_form_large_multi', 'e_unique_shape', 'e_has_treadle'],
+  e_form_large_multi: ['e_form_mini'],
+  e_has_treadle: ['e_form_mini'],
+  e_cat_multi_amp: ['e_digital', 'e_form_mini'],
+  // エフェクター・サブカテゴリの包含・矛盾
+  e_sub_od: ['e_sub_fuzz'],
+  e_sub_dist: ['e_sub_fuzz'],
+  e_sub_fuzz: ['e_sub_od', 'e_sub_dist'],
+  e_is_compressor: ['e_is_looper', 'e_has_slider_eq', 'e_is_looper_tuner_eq'],
+  e_is_looper: ['e_is_compressor', 'e_has_slider_eq', 'e_is_looper_tuner_eq'],
+  e_has_slider_eq: ['e_is_compressor', 'e_is_looper'],
+  e_is_flanger: ['e_is_tremolo', 'e_sub_chorus_vib'],
+  e_is_tremolo: ['e_is_flanger', 'e_sub_chorus_vib', 'e_sub_phase_flange'],
+  e_is_autowah: ['e_has_treadle'],
+  // エフェクターブランド → 国籍・他ブランドは自明/矛盾
+  e_brand_boss: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_ehx: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_mxr_dunlop: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_ibanez_maxon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_strymon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_zoom_korg: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_boutique'],
+  e_brand_tc_digitech_line6: ['e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_zoom_korg', 'e_brand_boutique'],
+};
+
+/**
+ * 質問の前提条件（scope / requires / exclusiveGroup / logicalImplications）が整合しているか確認
  */
 function isQuestionEligible(
   question: Question,
@@ -161,18 +397,18 @@ function isQuestionEligible(
   mode: GameMode,
   askedIds: Set<string>,
   confirmedExclusiveGroups: Set<string>,
+  logicallySkippedIds: Set<string>,
 ): boolean {
   if (askedIds.has(question.id)) return false;
 
-  // 相互排他グループで既に「はい」と確定済みなら同グループの冗長質問をスキップ
+  if (logicallySkippedIds.has(question.id)) return false;
+
   if (question.exclusiveGroup && confirmedExclusiveGroups.has(question.exclusiveGroup)) {
     return false;
   }
 
-  // モード限定時は is_guitar を聞かない
   if (mode !== 'all' && question.id === 'is_guitar') return false;
 
-  // スコープ判定：確率分布が guitar / effector に十分寄っている場合のみ専用質問を解禁
   let guitarProb = 0;
   for (const item of items) {
     if (item.category === 'guitar') {
@@ -182,7 +418,6 @@ function isQuestionEligible(
   if (question.scope === 'guitar' && guitarProb < 0.72) return false;
   if (question.scope === 'effector' && guitarProb > 0.28) return false;
 
-  // requires 判定
   if (question.requires && question.requires.length > 0) {
     for (const req of question.requires) {
       const reqQ = QUESTION_MAP[req.featureId];
@@ -203,8 +438,7 @@ function isQuestionEligible(
 }
 
 /**
- * 期待情報利得（Expected Information Gain = 現在のエントロピー - 回答後の期待エントロピー）
- * が最大となる最適な次の質問を選定する。
+ * 期待情報利得（Expected Information Gain）× 答えやすさ重み で最適な次の質問を選定する
  */
 export function evaluateCandidateQuestions(
   items: GearItem[],
@@ -216,9 +450,16 @@ export function evaluateCandidateQuestions(
 ): QuestionEvaluation[] {
   const askedIds = new Set(history.map((h) => h.questionId));
   const confirmedExclusiveGroups = new Set<string>();
-  if (!relaxExclusive) {
-    for (const rec of history) {
-      if (rec.answer === 'yes') {
+  const logicallySkippedIds = new Set<string>();
+
+  for (const rec of history) {
+    // yes / probably_yes のいずれでも包含・矛盾質問は確実にブロック（年代・価格・ノブ数・ブランド→国籍等）
+    if (rec.answer === 'yes' || rec.answer === 'probably_yes') {
+      const implied = IMPLIES_SKIP_ON_YES[rec.questionId];
+      if (implied) {
+        for (const skipId of implied) logicallySkippedIds.add(skipId);
+      }
+      if (!relaxExclusive) {
         const q = QUESTION_MAP[rec.questionId];
         if (q?.exclusiveGroup) {
           confirmedExclusiveGroups.add(q.exclusiveGroup);
@@ -230,7 +471,6 @@ export function evaluateCandidateQuestions(
   const currentEntropy = calculateEntropy(probs);
   const excluded = new Set(excludedIds);
 
-  // 高速化のため確率が極小のアイテムは計算から省く
   const activeItems = items.filter((it) => !excluded.has(it.id) && (probs[it.id] ?? 0) > 1e-6);
   if (activeItems.length <= 1) return [];
 
@@ -245,20 +485,19 @@ export function evaluateCandidateQuestions(
         mode,
         askedIds,
         confirmedExclusiveGroups,
+        logicallySkippedIds,
       )
     ) {
       continue;
     }
 
-    // 2値（yes / no）で期待事後エントロピーを高速・正確に評価
     let pYes = 0;
     let pNo = 0;
 
     for (const item of activeItems) {
       const p = probs[item.id] ?? 0;
-      const f = getFeatureValue(item, question);
-      pYes += p * computeLikelihood(f, 'yes');
-      pNo += p * computeLikelihood(f, 'no');
+      pYes += p * computeItemLikelihood(item, question, 'yes');
+      pNo += p * computeItemLikelihood(item, question, 'no');
     }
 
     const totalBranch = pYes + pNo;
@@ -272,14 +511,13 @@ export function evaluateCandidateQuestions(
 
     for (const item of activeItems) {
       const p = probs[item.id] ?? 0;
-      const f = getFeatureValue(item, question);
 
       if (pYes > 1e-12) {
-        const postYes = (p * computeLikelihood(f, 'yes')) / pYes;
+        const postYes = (p * computeItemLikelihood(item, question, 'yes')) / pYes;
         if (postYes > 1e-12) hYes -= postYes * Math.log2(postYes);
       }
       if (pNo > 1e-12) {
-        const postNo = (p * computeLikelihood(f, 'no')) / pNo;
+        const postNo = (p * computeItemLikelihood(item, question, 'no')) / pNo;
         if (postNo > 1e-12) hNo -= postNo * Math.log2(postNo);
       }
     }
@@ -287,13 +525,12 @@ export function evaluateCandidateQuestions(
     const expectedEntropy = normPYes * hYes + normPNo * hNo;
     const rawIG = Math.max(0, currentEntropy - expectedEntropy);
 
-    // ほとんど候補を分けられない無意味な質問はスキップ
     if (rawIG < 0.002) continue;
 
-    // 序盤（0〜4問目）のみ priority 係数を軽く掛け、客観的で答えやすい質問（ease）を優先する
+    // 序盤（0〜5問目）は明確な大分類・見た目・ブランドを強く優先し、主観質問を終盤へ温存
     const earlyWeight =
-      history.length < 4 && question.priority
-        ? 1 + (question.priority - 1) * (1 - history.length / 4)
+      history.length < 5 && question.priority
+        ? 1 + (question.priority - 1) * (1 - history.length / 5)
         : 1;
     const easeWeight = question.ease ?? 1.0;
 
@@ -306,27 +543,6 @@ export function evaluateCandidateQuestions(
 
   evaluations.sort((a, b) => b.informationGain - a.informationGain);
   return evaluations;
-}
-
-/**
- * 魔人がなぜこの機材だと推理したか、回答履歴と強く一致した特徴ラベルを抽出する
- */
-export function extractInferenceReasons(gear: GearItem, history: AnswerRecord[]): string[] {
-  const reasons: { label: string; score: number }[] = [];
-  for (const rec of history) {
-    if (rec.answer !== 'yes' && rec.answer !== 'probably_yes') continue;
-    const q = QUESTION_MAP[rec.questionId];
-    if (!q || !q.shortLabel || q.id === 'is_guitar') continue;
-    const f = getFeatureValue(gear, q);
-    if (f >= 0.6) {
-      reasons.push({
-        label: q.shortLabel,
-        score: f * (rec.answer === 'yes' ? 1.2 : 0.9),
-      });
-    }
-  }
-  reasons.sort((a, b) => b.score - a.score);
-  return reasons.slice(0, 5).map((r) => r.label);
 }
 
 export function selectNextQuestion(
@@ -356,19 +572,18 @@ export function shouldMakeGuess(
   const second = ranked.length > 1 ? ranked[1].probability : 0;
   const ratio = second > 1e-9 ? top / second : 999;
 
-  // 最小質問数の下限（すぐ当てすぎず、でも確信したらスパッと当てる）
   const minQuestions = guessAttempts === 0 ? 5 : 2;
-  const maxQuestions = guessAttempts === 0 ? 18 : 25;
+  const maxQuestions = guessAttempts === 0 ? 18 : 24;
 
   if (questionCount >= maxQuestions) return true;
   if (questionCount < minQuestions && top < 0.92) return false;
 
-  // 1位が圧倒的（確率78%以上 かつ 2位の3.2倍以上）
-  if (top >= 0.78 && ratio >= 3.2) return true;
-  // 10問以上聞いていて確率62%以上 かつ 2位の2.5倍以上
-  if (questionCount >= 10 && top >= 0.62 && ratio >= 2.5) return true;
-  // 14問以上聞いていて確率50%以上 かつ 2位の2倍以上
-  if (questionCount >= 14 && top >= 0.5 && ratio >= 2.0) return true;
+  // 1位が圧倒的（確率74%以上 かつ 2位の3.0倍以上）
+  if (top >= 0.74 && ratio >= 3.0) return true;
+  // 10問以上聞いていて確率58%以上 かつ 2位の2.3倍以上
+  if (questionCount >= 10 && top >= 0.58 && ratio >= 2.3) return true;
+  // 14問以上聞いていて確率45%以上 かつ 2位の1.9倍以上
+  if (questionCount >= 14 && top >= 0.45 && ratio >= 1.9) return true;
 
   return false;
 }
@@ -380,9 +595,29 @@ export function computeConfidencePercent(ranked: RankedCandidate[], totalCount: 
   if (ranked.length === 0 || totalCount <= 1) return 0;
   const top = ranked[0].probability;
   const base = 1 / totalCount;
-  const normalized = Math.max(0, Math.min(1, (top - base) / (0.85 - base)));
-  // 対数的に伸びると序盤からワクワク感がある
+  const normalized = Math.max(0, Math.min(1, (top - base) / (0.82 - base)));
   return Math.round(Math.pow(normalized, 0.72) * 100);
+}
+
+/**
+ * 魔人がなぜこの機材だと推理したか、回答履歴と強く一致した特徴ラベルを抽出する
+ */
+export function extractInferenceReasons(gear: GearItem, history: AnswerRecord[]): string[] {
+  const reasons: { label: string; score: number }[] = [];
+  for (const rec of history) {
+    if (rec.answer !== 'yes' && rec.answer !== 'probably_yes') continue;
+    const q = QUESTION_MAP[rec.questionId];
+    if (!q || !q.shortLabel || q.id === 'is_guitar') continue;
+    const f = getFeatureValue(gear, q);
+    if (f >= 0.6) {
+      reasons.push({
+        label: q.shortLabel,
+        score: f * (rec.answer === 'yes' ? 1.2 : 0.9),
+      });
+    }
+  }
+  reasons.sort((a, b) => b.score - a.score);
+  return reasons.slice(0, 5).map((r) => r.label);
 }
 
 /**

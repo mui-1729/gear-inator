@@ -81,7 +81,7 @@ import {
   playStompClick,
   setSoundMuted,
 } from './utils/soundFx';
-import { GenieCharacter, type GenieMood } from './components/GenieCharacter';
+import { AmpMascot, type AmpMood } from './components/AmpMascot';
 import { GearVisual } from './components/GearVisual';
 import { CatalogModal } from './components/CatalogModal';
 import { TeachGearForm } from './components/TeachGearForm';
@@ -425,7 +425,7 @@ export default function App() {
       setPhase('guessing');
     } else {
       setPhase('playing');
-      showToast('むむっ…まだ終わらんぞ！もう少しだけ質問させてくれ！');
+      showToast('おっと、違ったか！真空管を再チューニングしてもう少し絞るぞ！');
     }
   };
 
@@ -448,8 +448,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, showCatalog, handleAnswer, handleUndo, undoStack.length]);
 
-  // Genie Mood & Dialogue
-  const genieMood: GenieMood = useMemo(() => {
+  // Amp Mascot Mood & Dialogue
+  const ampMood: AmpMood = useMemo(() => {
     if (phase === 'home') return 'idle';
     if (phase === 'guessing' || phase === 'genie_won') return 'eureka';
     if (phase === 'player_won') return 'defeated';
@@ -458,28 +458,28 @@ export default function App() {
     return 'thinking';
   }, [phase, guessAttempts, confidence]);
 
-  const genieSpeech = useMemo(() => {
+  const ampSpeech = useMemo(() => {
     if (phase === 'home') {
-      return '頭の中にギターかエフェクターを1つ思い浮かべるのじゃ…わしがズバリ当ててみせよう！';
+      return '頭の中にギターかエフェクターを1つ思い浮かべてくれ！俺の真空管回路でズバリ特定してみせるぜ！';
     }
     if (phase === 'guessing') {
       return guessAttempts === 0
-        ? '見えたぞ…！！ お主の頭の中で鳴り響いている機材はコレじゃな！？'
-        : '今度こそ間違いない！ お主が思い浮かべているのはコレじゃろう！？';
+        ? 'ビビッと来たぞ…！！ お前の脳内で鳴ってる機材はコイツだろ！？'
+        : '再チューニング完了！ 今度こそ間違いない、コイツだろ！？';
     }
     if (phase === 'genie_won') {
-      return `フッハッハ！わずか ${history.length} 問で見抜いてやったわ！機材沼の住人の思考などお見通しよ！`;
+      return `ナイスセッション！わずか ${history.length} 問でトーンを完全ロックオンしたぜ！`;
     }
     if (phase === 'player_won') {
-      return 'ぐぬぬ…降参じゃ！わしの見立てを超えるとは、お主なかなかの機材マニアよのう…';
+      return 'ぐわっ…真空管オーバーロードだ！俺のデータベースを超えるとは、かなりの機材マニアだな…！';
     }
     if (guessAttempts > 0) {
-      return 'くっ…外したか！だがまだ候補は残っておる。もう数問だけ答えてくれ！';
+      return 'くっ…外したか！だがまだ候補は残ってる。あと数問だけ付き合ってくれ！';
     }
-    if (confidence >= 75) return 'おおっ、音色とシルエットがハッキリ見えてきたぞ…！';
-    if (confidence >= 45) return 'ふむふむ…だんだん絞り込めてきたな！';
-    if (history.length === 0) return 'さあ、まずは最初の手がかりを教えてくれ！';
-    return 'なるほど…その機材、なかなか興味深いのう…';
+    if (confidence >= 75) return 'おおっ、真空管越しにその音色とルックスがハッキリ見えてきたぜ…！';
+    if (confidence >= 45) return 'なるほど…だんだんレンジが絞れてきたぞ！';
+    if (history.length === 0) return 'プラグイン完了！まずは最初の手がかりを教えてくれ！';
+    return 'ふむふむ…いい機材を思い浮かべてるな、解析中だぜ…';
   }, [phase, guessAttempts, history.length, confidence]);
 
   const rollRandomGear = () => {
@@ -514,7 +514,7 @@ export default function App() {
     setCustomGears(saveCustomGear(gear));
     setDiscoveredIds(markDiscovered(gear.id));
     setTaughtGearName(label);
-    showToast(`新機種「${label}」を魔人に記憶させました！`);
+    showToast(`新機種「${label}」をAMP-9000に記憶させました！`);
 
     void pushCommunityCustomGear(gear).then((ok) => {
       if (ok) {
@@ -565,7 +565,7 @@ export default function App() {
                 GEAR-INATOR
               </div>
               <div className="text-[10px] text-zinc-400 -mt-0.5 hidden sm:block whitespace-nowrap">
-                ギター＆エフェクターの魔人
+                ギター＆エフェクター特定アンプAI
               </div>
             </div>
           </button>
@@ -580,10 +580,10 @@ export default function App() {
                     : 'bg-zinc-900 border-white/10 text-zinc-400 hover:text-white'
                 }`}
                 title="ベイズ推論と情報エントロピーをリアルタイム表示"
-                aria-label="魔人の思考をのぞく"
+                aria-label="解析回路をのぞく"
               >
                 <BrainCircuit className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">思考をのぞく</span>
+                <span className="hidden sm:inline">解析回路</span>
               </button>
             )}
             <button
@@ -649,7 +649,7 @@ export default function App() {
               </div>
 
               <div className="flex flex-col md:flex-row items-center gap-6">
-                <GenieCharacter mood="idle" size="lg" />
+                <AmpMascot mood="idle" size="lg" />
                 <div className="flex-1 text-center md:text-left space-y-3">
                   <h1 className="text-xl sm:text-4xl font-black tracking-tight text-white leading-snug sm:leading-tight">
                     頭の中の
@@ -658,7 +658,7 @@ export default function App() {
                     </span>
                     、
                     <br />
-                    <span className="inline-block whitespace-nowrap">魔人がズバリ当てます。</span>
+                    <span className="inline-block whitespace-nowrap">真空管AIがズバリ特定。</span>
                   </h1>
                   <p className="text-sm text-zinc-300 leading-relaxed text-pretty">
                     エレキ・アコギ・クラシック・変形ギターをはじめ、定番オーバードライブや変態ファズ、空間系、最新マルチ＆プロファイラーまで
@@ -778,7 +778,7 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
                     <Trophy className="w-4 h-4 text-amber-400" />
-                    魔人との戦績
+                    AMP-9000 とのセッション戦績
                   </div>
                   {globalStats && (
                     <span className="text-[10px] font-mono-tech text-emerald-300 flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25">
@@ -789,7 +789,7 @@ export default function App() {
                 </div>
                 <div className="grid grid-cols-4 gap-2 text-center">
                   <div className="p-2 rounded-xl bg-zinc-950/70 border border-white/5">
-                    <div className="text-[10px] text-zinc-500">魔人勝利</div>
+                    <div className="text-[10px] text-zinc-500">AI的中</div>
                     <div className="text-base font-black font-mono-tech text-amber-400">
                       {stats.genieWins}
                     </div>
@@ -868,7 +868,7 @@ export default function App() {
 
               {/* LED Confidence Bar */}
               <div className="flex items-center gap-2.5 flex-1 min-w-[180px] max-w-xs">
-                <span className="text-[11px] font-mono-tech text-zinc-400 shrink-0">魔人の確信</span>
+                <span className="text-[11px] font-mono-tech text-zinc-400 shrink-0">VU 確信度</span>
                 <div className="flex-1 flex gap-1 h-3 items-center">
                   {Array.from({ length: 12 }).map((_, i) => {
                     const threshold = ((i + 1) / 12) * 100;
@@ -919,13 +919,13 @@ export default function App() {
               </div>
             </div>
 
-            {/* Question Card + Genie */}
+            {/* Question Card + Amp Mascot */}
             <div className="pedal-card rounded-3xl p-5 sm:p-7 space-y-6">
               <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-                <GenieCharacter mood={genieMood} confidence={confidence} size="md" />
+                <AmpMascot mood={ampMood} confidence={confidence} size="md" />
                 <div className="flex-1 text-center sm:text-left space-y-2">
                   <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
-                    {genieSpeech}
+                    {ampSpeech}
                   </div>
                   <h2
                     key={activeQuestion.id}
@@ -1051,12 +1051,12 @@ export default function App() {
         {phase === 'guessing' && currentGuess && (
           <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-amber-500/35">
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <GenieCharacter mood="eureka" confidence={100} size="sm" />
+              <AmpMascot mood="eureka" confidence={100} size="sm" />
               <div>
                 <div className="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold">
-                  ⚡ GUESS #{guessAttempts + 1} • {history.length} 問目で特定
+                  ⚡ LOCK-ON #{guessAttempts + 1} • {history.length} 問目で特定
                 </div>
-                <p className="text-base sm:text-lg font-bold text-zinc-200 mt-0.5">{genieSpeech}</p>
+                <p className="text-base sm:text-lg font-bold text-zinc-200 mt-0.5">{ampSpeech}</p>
               </div>
             </div>
 
@@ -1118,7 +1118,7 @@ export default function App() {
                   </div>
                 )}
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
-                  <strong className="text-amber-400 mr-1">💡 魔人の豆知識:</strong>
+                  <strong className="text-amber-400 mr-1">💡 ギターテックの豆知識:</strong>
                   {currentGuess.trivia}
                 </div>
               </div>
@@ -1179,14 +1179,14 @@ export default function App() {
         {phase === 'genie_won' && currentGuess && (
           <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-emerald-500/35">
             <div className="flex flex-col items-center text-center space-y-3">
-              <GenieCharacter mood="eureka" confidence={100} size="md" />
+              <AmpMascot mood="eureka" confidence={100} size="md" />
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black">
-                ⚡ GENIE VICTORY • {history.length} 問で見抜き！
+                ⚡ TONE LOCKED • {history.length} 問で特定！
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-white">
                 {formatGearDisplayName(currentGuess)}
               </h2>
-              <p className="text-sm text-zinc-300 max-w-xl">{genieSpeech}</p>
+              <p className="text-sm text-zinc-300 max-w-xl">{ampSpeech}</p>
             </div>
 
             {/* Share Buttons */}
@@ -1276,28 +1276,31 @@ export default function App() {
         {phase === 'player_won' && (
           <div className="pedal-card rounded-3xl p-6 sm:p-8 space-y-6 animate-slide-up border-sky-500/35">
             <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
-              <GenieCharacter mood="defeated" confidence={0} size="md" />
+              <AmpMascot mood="defeated" confidence={0} size="md" />
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black">
-                  🏆 あなたの完全勝利！（{history.length} 問）
+                  🏆 OVERLOAD! あなたの勝利（{history.length} 問）
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-white">魔人を撃破しました！</h2>
-                <p className="text-sm text-zinc-300">{genieSpeech}</p>
+                <h2 className="text-2xl sm:text-3xl font-black text-white">
+                  AMP-9000 を撃破しました！
+                </h2>
+                <p className="text-sm text-zinc-300">{ampSpeech}</p>
               </div>
             </div>
 
             {taughtGearName ? (
               <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-center space-y-1">
                 <div className="text-sm font-black text-emerald-300">
-                  ✅ 「{taughtGearName}」を魔人の記憶に刻み込みました！
+                  ✅ 「{taughtGearName}」を AMP-9000 のメモリに刻み込みました！
                 </div>
                 <p className="text-xs text-zinc-300">
-                  次回からは魔人がこの回答パターンを覚えてさらに賢くなります！
+                  次回からはこの回答パターンを学習してさらに的確に特定できるようになります！
                 </p>
               </div>
             ) : (
               <TeachGearForm
                 allItems={allGears}
+                suggestedItems={ranked.slice(0, 8).map((r) => r.item)}
                 history={history}
                 defaultCategory={inferredCategory}
                 onSelectExisting={handleSelectExistingTaught}
@@ -1319,7 +1322,7 @@ export default function App() {
                 className="py-3 px-4 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition"
               >
                 <Share2 className="w-4 h-4" />
-                Xで「魔人撃破」を自慢する
+                Xで「AMP-9000撃破」を自慢する
               </a>
               <button
                 onClick={() => {
@@ -1392,7 +1395,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-white/5 py-4 text-center text-[11px] text-zinc-500">
-        GEAR-INATOR • ベイズ推定 & 情報エントロピー推論エンジン搭載 • ギター＆エフェクター全 {allGears.length} 機種
+        GEAR-INATOR (AMP-9000) • ベイズ推定 & 情報エントロピー推論エンジン • ギター＆エフェクター全 {allGears.length} 機種
       </footer>
 
       {/* Catalog Modal */}

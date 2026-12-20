@@ -12,6 +12,8 @@ export interface QuestionRequirement {
   expected: 'yes' | 'no';
 }
 
+export type QuestionStrictness = 'absolute' | 'hard' | 'medium' | 'soft';
+
 export interface Question {
   id: string;
   text: string;
@@ -27,6 +29,8 @@ export interface Question {
   exclusiveGroup?: string;
   /** Objective answerability weight (>1 = easy/objective, <1 = subjective/debatable) */
   ease?: number;
+  /** Likelihood strictness: prevents subjective mismatches from killing the true target */
+  strictness?: QuestionStrictness;
   /** Short badge label shown in "why the genie guessed this" summary */
   shortLabel?: string;
 }

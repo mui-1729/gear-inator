@@ -20,17 +20,17 @@ export function buildXShareUrl(params: {
 
   if (genieWon && gear) {
     text =
-      `🎸 ギアネイターに頭の中の機材を見抜かれた！\n\n` +
-      `【${formatGearDisplayName(gear)}】をわずか ${questionCount} 問でズバリ的中！⚡\n` +
-      `魔人の推論力がヤバすぎる…！\n\n` +
+      `🎸 ギアネイター（AMP-9000）に脳内の機材を見抜かれた！\n\n` +
+      `【${formatGearDisplayName(gear)}】をわずか ${questionCount} 問でズバリ特定！⚡\n` +
+      `真空管AIの機材スキャンがヤバすぎる…！\n\n` +
       `https://gear-inator.s1f102503015.workers.dev\n` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   } else {
     const label = customName || gear?.name || '秘密の機材';
     text =
-      `🏆 ギアネイターに完全勝利した！\n\n` +
-      `魔人は【${label}】を ${questionCount} 問かけても当てられなかったぞ！🔥\n` +
-      `新たな機材を魔人に叩き込んでおいた！\n\n` +
+      `🏆 ギアネイター（AMP-9000）をオーバーロードさせた！\n\n` +
+      `【${label}】を ${questionCount} 問かけても特定できなかったぞ！🔥\n` +
+      `新たな機材データをアンプAIに叩き込んでおいた！\n\n` +
       `https://gear-inator.s1f102503015.workers.dev\n` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   }
@@ -126,7 +126,7 @@ export function downloadResultCardPng(params: {
 
   ctx.fillStyle = genieWon ? '#fbbf24' : '#34d399';
   ctx.font = 'bold 19px "Noto Sans JP", sans-serif';
-  ctx.fillText(genieWon ? 'GENIE READ YOUR MIND!' : 'PLAYER VICTORY!', 116, 91);
+  ctx.fillText(genieWon ? 'AMP-9000 LOCKED YOUR TONE!' : 'OVERLOAD! PLAYER VICTORY!', 116, 91);
 
   // Brand + Subcategory
   ctx.fillStyle = '#a1a1aa';
@@ -177,7 +177,7 @@ export function downloadResultCardPng(params: {
     240,
     94,
     genieWon ? 'MATCH RATE' : 'RESULT',
-    genieWon ? `${Math.max(85, confidence)}%` : '魔人を撃破',
+    genieWon ? `${Math.max(85, confidence)}%` : 'AIを撃破',
     genieWon ? '#10b981' : '#38bdf8',
   );
   if (gear) {
@@ -227,7 +227,7 @@ export function downloadResultCardPng(params: {
   ctx.fillStyle = '#71717a';
   ctx.font = 'bold 21px "Noto Sans JP", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('GEAR-INATOR  |  ギター＆エフェクターの魔人（285機種収録）', 74, 566);
+  ctx.fillText('GEAR-INATOR  |  ギター＆エフェクター特定アンプAI（300機種収録）', 74, 566);
 
   ctx.fillStyle = '#f59e0b';
   ctx.font = 'bold 20px "Noto Sans JP", sans-serif';

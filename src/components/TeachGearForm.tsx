@@ -5,6 +5,7 @@ import { inferFeaturesFromHistory } from '../engine/inference';
 
 interface TeachGearFormProps {
   allItems: GearItem[];
+  suggestedItems?: GearItem[];
   history: AnswerRecord[];
   defaultCategory: GearCategory;
   onSelectExisting: (gear: GearItem) => void;
@@ -38,6 +39,7 @@ const SUBCAT_OPTIONS: Record<GearCategory, { value: GearSubCategory; label: stri
 
 export const TeachGearForm: React.FC<TeachGearFormProps> = ({
   allItems,
+  suggestedItems = [],
   history,
   defaultCategory,
   onSelectExisting,
@@ -58,7 +60,10 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return allItems.slice(0, 12);
+    if (!q) {
+      if (suggestedItems.length > 0) return suggestedItems.slice(0, 8);
+      return allItems.slice(0, 12);
+    }
     return allItems
       .filter(
         (g) =>
@@ -67,7 +72,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
           g.subCategoryLabel.toLowerCase().includes(q),
       )
       .slice(0, 16);
-  }, [allItems, search]);
+  }, [allItems, suggestedItems, search]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,9 +94,9 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
       visualType: category === 'guitar' ? 'strat' : 'compact_stomp',
       description:
         description.trim() ||
-        'プレイヤーが魔人に叩き込んだ特別な機材。今回の回答履歴をもとに特徴を学習しました！',
+        'プレイヤーがAMP-9000に叩き込んだ特別な機材。今回の回答履歴をもとに特徴を学習しました！',
       famousUsers: [],
-      trivia: 'あなたとの勝負から魔人が新しく覚えた機材データです。',
+      trivia: 'あなたとのセッションからアンプAIが新しく覚えた機材データです。',
       features: inferFeaturesFromHistory(category, history),
       isCustom: true,
     };
@@ -103,7 +108,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
           <Sparkles className="w-4 h-4" />
-          魔人に正解を教えて賢くする！
+          AMP-9000 に正解を教えて賢くする！
         </div>
         <div className="flex gap-1 bg-zinc-900 p-1 rounded-xl border border-white/10">
           <button
@@ -139,6 +144,11 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
               className="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-zinc-900 border border-white/10 text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500/60"
             />
           </div>
+          {!search.trim() && suggestedItems.length > 0 && (
+            <div className="text-[11px] font-bold text-amber-300/90">
+              ⚡ もしかしてこの中でしたか？（惜しかった上位候補）
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
             {matches.map((item) => (
               <button
@@ -155,7 +165,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
             ))}
           </div>
           <p className="text-xs text-zinc-500">
-            ※選択すると、今回の回答パターンから魔人の推論重みが自動チューニングされます。見つからない場合は「新機種を追加登録」タブへ！
+            ※選択すると、今回の回答パターンからアンプAIの推論重みが自動チューニングされます。見つからない場合は「新機種を追加登録」タブへ！
           </p>
         </div>
       ) : (
@@ -243,7 +253,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
             className="w-full min-h-[44px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
-            今回の回答履歴ごと魔人に記憶させる
+            今回の回答履歴ごとAMP-9000に記憶させる
           </button>
         </form>
       )}
