@@ -109,7 +109,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
           <button
             type="button"
             onClick={() => setTab('existing')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               tab === 'existing' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -118,7 +118,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
           <button
             type="button"
             onClick={() => setTab('new')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
               tab === 'new' ? 'bg-amber-500 text-zinc-950' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -240,7 +240,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
 
           <button
             type="submit"
-            className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             今回の回答履歴ごと魔人に記憶させる

@@ -39,10 +39,33 @@ function stripLeadingBrand(brand: string, name: string): string {
   if (!b) return n;
   const lowerN = n.toLowerCase();
   const lowerB = b.toLowerCase();
+
+  // Exact prefix match (e.g. "Fender Stratocaster")
   if (lowerN.startsWith(`${lowerB} `)) {
-    const rest = n.slice(b.length).trim();
-    return rest || n;
+    return n.slice(b.length).trim() || n;
   }
+
+  // Known composite/alias prefixes (e.g. "Ernie Ball Music Man Majesty" for brand "Music Man")
+  const aliasPrefixes: string[] = [];
+  if (lowerB === 'music man') aliasPrefixes.push('Ernie Ball Music Man ');
+  if (lowerB === 'jim dunlop') aliasPrefixes.push('Dunlop ');
+  if (lowerB === 'jhs pedals') aliasPrefixes.push('JHS ');
+  if (lowerB === 'earthquaker devices') aliasPrefixes.push('EQD ');
+  if (lowerB === 'electro-harmonix') aliasPrefixes.push('EHX ');
+  if (lowerB === 'universal audio') aliasPrefixes.push('UA ');
+
+  for (const prefix of aliasPrefixes) {
+    if (lowerN.startsWith(prefix.toLowerCase())) {
+      return n.slice(prefix.length).trim() || n;
+    }
+  }
+
+  // First-word brand prefix match (e.g. "Darkglass Electronics" vs "Darkglass Microtubes ...")
+  const firstWord = b.split(/\s+/)[0];
+  if (firstWord.length >= 4 && lowerN.startsWith(`${firstWord.toLowerCase()} `)) {
+    return n.slice(firstWord.length).trim() || n;
+  }
+
   return n;
 }
 
@@ -171,7 +194,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
             <div className="flex gap-1.5 overflow-x-auto pb-1">
               <button
                 onClick={() => setSubFilter('all')}
-                className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                   subFilter === 'all'
                     ? 'bg-white/15 text-white'
                     : 'bg-zinc-950/60 text-zinc-400 hover:text-zinc-200'
@@ -183,7 +206,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                 <button
                   key={sc.key}
                   onClick={() => setSubFilter(sc.key)}
-                  className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer whitespace-nowrap ${
+                  className={`shrink-0 min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer whitespace-nowrap ${
                     subFilter === sc.key
                       ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                       : 'bg-zinc-950/60 text-zinc-400 hover:text-zinc-200 border border-transparent'

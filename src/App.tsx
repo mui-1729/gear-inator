@@ -660,9 +660,9 @@ export default function App() {
                     <br />
                     <span className="inline-block whitespace-nowrap">魔人がズバリ当てます。</span>
                   </h1>
-                  <p className="text-sm text-zinc-300 leading-relaxed">
-                    エレキ・アコギ・クラシック・変形ギターから、定番オーバードライブ、変態ファズ、空間系、最新マルチ＆プロファイラーまで
-                    <strong className="text-white"> {allGears.length} 機種</strong>
+                  <p className="text-sm text-zinc-300 leading-relaxed text-pretty">
+                    エレキ・アコギ・クラシック・変形ギターをはじめ、定番オーバードライブや変態ファズ、空間系、最新マルチ＆プロファイラーまで
+                    <strong className="text-white">全 {allGears.length} 機種</strong>
                     を網羅。ベイズ推定と情報エントロピーで、あなたの脳内ペダルボードを読み解きます！
                   </p>
 
