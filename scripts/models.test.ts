@@ -125,3 +125,28 @@ it('uses visible Strat clues without calling the AI or repeating an unknown answ
     history.push({ question: data.question, answer: 'unknown' });
   }
 });
+it('narrows the original two clues to a single Player II', async () => {
+  const history = [
+    { question: 'Fenderですか？', answer: 'yes' },
+    { question: 'シングルコイル3基のストラトタイプですか？', answer: 'yes' },
+  ];
+  for (const answer of ['no', 'yes', 'yes', null]) {
+    const result = await worker.fetch(
+      new Request('https://example.org/api/ai-guess', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'guitar',
+          turnCount: history.length,
+          history,
+          excludedNames: [],
+          topBayesCandidates: [],
+        }),
+      }),
+      { ASSETS: { fetch: async () => new Response('unused') } },
+    );
+    const data = (await result.json()) as { question: string; guess: { name: string } };
+    if (answer) history.push({ question: data.question, answer });
+    else expect(data.guess.name).toBe('Fender Player II Stratocaster SSS');
+  }
+});

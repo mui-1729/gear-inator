@@ -33,7 +33,11 @@ export function GuessScreen({ game }: { game: Game }) {
               </span>
               {currentGuessFromAi && (
                 <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[10px]">
-                  AIオープン推論 ({aiProvider === 'gemini' ? 'Gemini' : 'Workers AI'})
+                  {aiProvider === 'fallback'
+                    ? '図鑑の仕様と照合'
+                    : aiProvider === 'gemini'
+                      ? 'Gemini'
+                      : 'Workers AI'}
                 </span>
               )}
             </div>

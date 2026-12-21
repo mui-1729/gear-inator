@@ -1,4 +1,5 @@
 import { DETAIL_QUESTIONS } from '../src/data/variants';
+import { BUILTIN_GEARS } from '../src/data/index';
 import { needsModelDetail } from '../src/engine/modelName';
 import { handleGearPhoto } from './gearPhoto';
 
@@ -451,7 +452,14 @@ function extractJsonObject(raw: unknown): unknown | null {
 function stratClue(req: AiGuessRequest): AiGuessResponse | null {
   const answer = (pattern: RegExp) => req.history.find((h) => pattern.test(h.question))?.answer;
   const yes = (pattern: RegExp) => answer(pattern) === 'yes';
-  if (!yes(/ストラト|Stratocaster/i) || !yes(/Fender|フェンダー/i) || yes(/姉妹ブランド/))
+  const layout =
+    yes(/ピックアップが3基/) && yes(/トレモロアーム/) && answer(/姉妹ブランド/) === 'no';
+  if (
+    req.mode === 'effector' ||
+    (!yes(/ストラト|Stratocaster/i) && !layout) ||
+    !yes(/Fender|フェンダー/i) ||
+    yes(/姉妹ブランド/)
+  )
     return null;
   const screws = /6点支持|ネジ.*6本|6本.*ネジ/;
   const mexico = /Mexico|メキシコ/i;
@@ -462,7 +470,64 @@ function stratClue(req: AiGuessRequest): AiGuessResponse | null {
     if (yes(mexico)) prompts.push([/エッジ|指板の縁/, 'rolled']);
     else if (answer(mexico) === 'no') {
       prompts.push([push, 'push']);
-      if (!yes(push)) prompts.push([/Noiseless|ノイズレス/i, 'noiseless']);
+      prompts.push([/Noiseless|ノイズレス/i, 'noiseless']);
+    }
+  }
+  const clues: Record<string, number> = {};
+  for (const [pattern, id] of prompts) {
+    const value = answer(pattern);
+    if (value === 'yes' || value === 'no') clues['detail_' + id] = Number(value === 'yes');
+  }
+  const bridge = /リアのピックアップは2列|ハムバッカーが1基/;
+  if (yes(/シングルコイル3基|シングルコイルが3基/)) clues.detail_bridge = 0;
+  else if (yes(bridge)) clues.detail_bridge = 1;
+  else if (answer(bridge) === 'no') clues.detail_bridge = 0;
+  else if (answer(bridge) === undefined && answer(screws) === 'no')
+    prompts.push([bridge, 'bridge']);
+  if (clues.detail_screws === 0 && clues.detail_bridge !== undefined) {
+    const matches = BUILTIN_GEARS.filter(
+      (g) =>
+        g.features.detail_screws === 0 &&
+        Object.entries(g.features).every(
+          ([key, value]) => !key.startsWith('detail_') || clues[key] === value,
+        ),
+    );
+    if (matches.length === 1) {
+      const model = matches[0];
+      if (req.excludedNames.some((n) => normalizeModelName(n) === normalizeModelName(model.name)))
+        return null;
+      const {
+        name,
+        brand,
+        category,
+        subCategory,
+        subCategoryLabel,
+        era,
+        priceRange,
+        colorHex,
+        description,
+        famousUsers,
+        trivia,
+      } = model;
+      return {
+        action: 'guess',
+        provider: 'fallback',
+        reasoning: 'ブリッジ、製造国、ピックアップ配列と追加仕様が図鑑の候補に一致しました。',
+        guess: {
+          name,
+          brand,
+          category,
+          subCategory,
+          subCategoryLabel,
+          era,
+          priceRange,
+          colorHex,
+          description,
+          famousUsers,
+          trivia,
+          confidence: 0.8,
+        },
+      };
     }
   }
   const next = prompts.find(([pattern]) => answer(pattern) === undefined);
