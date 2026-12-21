@@ -124,6 +124,22 @@ const S_TIER_POPULAR_IDS = new Set<string>([
   'jp_e_maxon_od808',
   'jp_e_maxon_sd9',
   'jp_e_ehx_nano_bigmuff',
+  // Expansion staples (500-gear catalog)
+  'exp_g_fender_strat_hss',
+  'exp_g_epiphone_lp_custom',
+  'exp_g_yamaha_pacifica_012',
+  'exp_g_martin_lx1',
+  'exp_g_taylor_214ce',
+  'exp_e_boss_gx100',
+  'exp_e_boss_gt1000core',
+  'exp_e_fender_tone_master_pro',
+  'exp_e_neural_nano_cortex',
+  'exp_e_ik_tonex_one',
+  'exp_e_limetone_jackal_midnight',
+  'exp_e_vemuram_butter_machine',
+  'exp_e_ehx_green_russian',
+  'exp_e_mxr_duke_of_tone',
+  'exp_e_dunlop_crybaby_mini',
 ]);
 
 const NICHE_LOW_PRIOR_IDS = new Set<string>([

@@ -93,6 +93,7 @@ import {
 } from './utils/soundFx';
 import { AmpMascot, type AmpMood } from './components/AmpMascot';
 import { GearVisual } from './components/GearVisual';
+import { GearPhotoShowcase } from './components/GearPhotoShowcase';
 import { CatalogModal } from './components/CatalogModal';
 import { TeachGearForm } from './components/TeachGearForm';
 import { BrainInspector } from './components/BrainInspector';
@@ -1180,7 +1181,7 @@ export default function App() {
                   background: `radial-gradient(circle at center, ${currentGuess.colorHex}33 0%, rgba(12,12,18,0.95) 75%)`,
                 }}
               >
-                <GearVisual gear={currentGuess} className="w-40 h-44 drop-shadow-2xl" />
+                <GearPhotoShowcase gear={currentGuess} className="w-44 h-48 drop-shadow-2xl" />
                 <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                   <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/50 border border-white/15 text-zinc-200">
                     {currentGuess.era}

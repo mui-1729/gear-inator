@@ -625,6 +625,15 @@ export const QUESTIONS: Question[] = [
     shortLabel: '社外有名パーツ標準搭載',
   },
   {
+    id: 'g_modern_ergonomic_spec',
+    text: 'ノイズレスPU、コイルタップ、コンパウンドラジアス、内蔵エフェクトなど現代的な多機能アップデートが売りですか？',
+    scope: 'guitar',
+    defaultValue: 0,
+    ease: 1.08,
+    strictness: 'medium',
+    shortLabel: '現代ハイテク/多機能仕様',
+  },
+  {
     id: 'g_aco_decorative',
     text: 'ピックガードのハチドリ柄や華やかな装飾、またはラウンドショルダーなどGibson系アコギの特徴がありますか？',
     scope: 'guitar',
@@ -1237,6 +1246,15 @@ export const QUESTIONS: Question[] = [
     ease: 1.16,
     strictness: 'hard',
     shortLabel: 'JC対策/plexi・bite',
+  },
+  {
+    id: 'e_is_dual_2in1',
+    text: '2種類の歪みやエフェクト回路を1筐体に並べ、2つのフットスイッチで独立ON/OFFできる「2in1（デュアル）ペダル」ですか？',
+    scope: 'effector',
+    defaultValue: 0,
+    ease: 1.24,
+    strictness: 'hard',
+    shortLabel: '2in1デュアルペダル',
   },
 ];
 

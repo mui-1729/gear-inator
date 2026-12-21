@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, Search, Sparkles, Trash2, X } from 'lucide-react';
 import type { GearCategory, GearItem, GearSubCategory } from '../types';
 import { GearVisual } from './GearVisual';
+import { GearPhotoShowcase } from './GearPhotoShowcase';
 import { formatGearDisplayName } from '../utils/shareCard';
 
 interface CatalogModalProps {
@@ -233,7 +234,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
               </button>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 p-4 sm:p-5 rounded-2xl bg-zinc-950/70 border border-white/10">
                 <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-zinc-900/80 border border-white/5">
-                  <GearVisual gear={selectedGear} className="w-36 h-40 sm:w-40 sm:h-44" />
+                  <GearPhotoShowcase gear={selectedGear} className="w-40 h-44 sm:w-44 sm:h-48" />
                   <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                     <span className="text-xs px-2.5 py-1 rounded-full bg-white/10 text-zinc-200 whitespace-nowrap">
                       {selectedGear.era}

@@ -10,11 +10,16 @@ export default defineConfig({
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'lucide-react'],
           'vendor-supabase': ['@supabase/supabase-js'],
-          'gear-data-guitars': ['./src/data/guitars.ts', './src/data/guitarsExtra.ts'],
+          'gear-data-guitars': [
+            './src/data/guitars.ts',
+            './src/data/guitarsExtra.ts',
+            './src/data/guitarsExpansion.ts',
+          ],
           'gear-data-effectors': [
             './src/data/effectors.ts',
             './src/data/effectorsExtra.ts',
             './src/data/effectorsJapan.ts',
+            './src/data/effectorsExpansion.ts',
           ],
         },
       },

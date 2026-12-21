@@ -1,7 +1,11 @@
+import { handleGearPhoto } from './gearPhoto';
+
 export interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   AI?: { run(model: string, input: unknown): Promise<unknown> };
   GEMINI_API_KEY?: string;
+  RAKUTEN_APP_ID?: string;
+  RAKUTEN_AFFILIATE_ID?: string;
 }
 
 type GearCategory = 'guitar' | 'effector';
@@ -781,8 +785,24 @@ export default {
       }
       const provider = getAvailableProvider(env);
       const available = provider !== 'none';
-      logEvent('log', 'ai_status', { available, provider });
-      return jsonResponse({ available, provider }, 200);
+      const rakutenPhoto = Boolean(
+        typeof env.RAKUTEN_APP_ID === 'string' && env.RAKUTEN_APP_ID.trim().length > 0,
+      );
+      logEvent('log', 'ai_status', { available, provider, rakutenPhoto });
+      return jsonResponse({ available, provider, rakutenPhoto }, 200);
+    }
+
+    if (url.pathname === '/api/gear-photo') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+      }
+      try {
+        return await handleGearPhoto(request, env, logEvent);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'unexpected error';
+        logEvent('error', 'gear_photo_internal_error', { reason });
+        return jsonResponse({ error: 'INTERNAL_ERROR' }, 500);
+      }
     }
 
     if (url.pathname === '/api/ai-guess') {
