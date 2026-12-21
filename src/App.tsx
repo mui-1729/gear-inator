@@ -9,6 +9,7 @@ import {
   Cloud,
   Dice5,
   Download,
+  ExternalLink,
   Flame,
   Globe,
   Guitar,
@@ -34,11 +35,9 @@ import type {
   GearItem,
   InferenceSnapshot,
   MatchDiagnostics,
-  MultiChoiceOption,
 } from './types';
 import { BUILTIN_GEARS } from './data';
 import {
-  applyMultiChoiceOption,
   calculateEntropy,
   computeConfidencePercent,
   computeMatchDiagnostics,
@@ -47,7 +46,6 @@ import {
   excludeCandidate,
   extractInferenceReasons,
   filterItemsByMode,
-  getOpeningMultiChoice,
   getRankedCandidates,
   initializeProbabilities,
   shouldMakeGuess,
@@ -98,7 +96,6 @@ import { GearVisual } from './components/GearVisual';
 import { CatalogModal } from './components/CatalogModal';
 import { TeachGearForm } from './components/TeachGearForm';
 import { BrainInspector } from './components/BrainInspector';
-import { MultiChoiceCard } from './components/MultiChoiceCard';
 import { buildXShareUrl, downloadResultCardPng, formatGearDisplayName } from './utils/shareCard';
 
 type ScreenPhase = 'home' | 'playing' | 'guessing' | 'genie_won' | 'player_won';
@@ -224,7 +221,7 @@ export default function App() {
 
   // Game states
   const [phase, setPhase] = useState<ScreenPhase>('home');
-  const [mode, setMode] = useState<GameMode>('all');
+  const [mode, setMode] = useState<GameMode>('guitar');
   const [probabilities, setProbabilities] = useState<Record<string, number>>({});
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [history, setHistory] = useState<AnswerRecord[]>([]);
@@ -234,11 +231,8 @@ export default function App() {
   const [currentGuessFromAi, setCurrentGuessFromAi] = useState(false);
   const [taughtGearName, setTaughtGearName] = useState<string | null>(null);
 
-  // Hybrid LLM open-world fallback states
-  const [aiModeActive, setAiModeActive] = useState(false);
+  // On-demand AI one-shot inference states (only invoked from player_won screen)
   const [aiLoading, setAiLoading] = useState(false);
-  const [aiQuestion, setAiQuestion] = useState<string | null>(null);
-  const [aiHint, setAiHint] = useState<string | null>(null);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [aiReasoning, setAiReasoning] = useState<string | null>(null);
   const [aiExcludedNames, setAiExcludedNames] = useState<string[]>([]);
@@ -287,21 +281,10 @@ export default function App() {
     );
   }, [phase, modeItems, probabilities, mode, history, excludedIds, guessAttempts, telemetry.unknownRates]);
 
-  const openingMultiChoice = useMemo(() => {
-    if (phase !== 'playing' || aiModeActive || guessAttempts > 0) return null;
-    return getOpeningMultiChoice(mode, history, probabilities, modeItems);
-  }, [phase, aiModeActive, guessAttempts, mode, history, probabilities, modeItems]);
-
-  const diagnostics: MatchDiagnostics = useMemo(() => {
-    const base = computeMatchDiagnostics(modeItems, probabilities, history, guessAttempts);
-    if (aiModeActive) {
-      return { ...base, strategy: 'llm_open_world' };
-    }
-    if (openingMultiChoice) {
-      return { ...base, strategy: 'multi_choice' };
-    }
-    return base;
-  }, [modeItems, probabilities, history, guessAttempts, aiModeActive, openingMultiChoice]);
+  const diagnostics: MatchDiagnostics = useMemo(
+    () => computeMatchDiagnostics(modeItems, probabilities, history, guessAttempts),
+    [modeItems, probabilities, history, guessAttempts],
+  );
 
   const activeQuestion = questionEvaluations[0]?.question ?? null;
 
@@ -316,70 +299,46 @@ export default function App() {
   );
 
   const resetAiState = useCallback(() => {
-    setAiModeActive(false);
     setAiLoading(false);
-    setAiQuestion(null);
-    setAiHint(null);
     setAiProvider(null);
     setAiReasoning(null);
     setAiExcludedNames([]);
     setCurrentGuessFromAi(false);
   }, []);
 
-  const triggerAiStep = useCallback(
-    async (
-      nextHistory: AnswerRecord[],
-      nextExcludedNames: string[],
-      nextRanked: ReturnType<typeof getRankedCandidates>,
-    ): Promise<boolean> => {
-      if (!aiStatus.available) return false;
-      setAiLoading(true);
-      try {
-        const res = await requestAiOpenWorldStep({
-          mode,
-          history: nextHistory.map((h) => ({ question: h.questionText, answer: h.answer })),
-          excludedNames: nextExcludedNames,
-          topBayesCandidates: nextRanked.slice(0, 6).map((r) => ({
-            name: r.item.name,
-            brand: r.item.brand,
-            score: Number(r.probability.toFixed(3)),
-          })),
-          turnCount: nextHistory.length,
-        });
-        if (!res) {
-          setAiLoading(false);
-          return false;
-        }
+  // Optional one-shot AI guess invoked exclusively by the user on the player_won screen
+  const handleAskAiOneShot = useCallback(async () => {
+    if (!aiStatus.available || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await requestAiOpenWorldStep({
+        mode,
+        history: history.map((h) => ({ question: h.questionText, answer: h.answer })),
+        excludedNames: aiExcludedNames,
+        topBayesCandidates: ranked.slice(0, 6).map((r) => ({
+          name: r.item.name,
+          brand: r.item.brand,
+          score: Number(r.probability.toFixed(3)),
+        })),
+        turnCount: 25,
+      });
+      if (res && res.action === 'guess' && res.guess) {
+        const item = buildGearItemFromAiGuess(res.guess, history);
+        playEurekaChord();
         setAiProvider(res.provider);
         setAiReasoning(res.reasoning ?? null);
-        if (res.action === 'guess' && res.guess) {
-          const item = buildGearItemFromAiGuess(res.guess, nextHistory);
-          playEurekaChord();
-          setAiModeActive(true);
-          setAiQuestion(null);
-          setAiHint(null);
-          setCurrentGuess(item);
-          setCurrentGuessFromAi(true);
-          setPhase('guessing');
-          setAiLoading(false);
-          return true;
-        }
-        if (res.action === 'ask' && res.question) {
-          setAiModeActive(true);
-          setAiQuestion(res.question);
-          setAiHint(res.hint ?? null);
-          setAiLoading(false);
-          return true;
-        }
-        setAiLoading(false);
-        return false;
-      } catch {
-        setAiLoading(false);
-        return false;
+        setCurrentGuess(item);
+        setCurrentGuessFromAi(true);
+        setPhase('guessing');
+      } else {
+        showToast('AI応答が混み合っています。下のフォームから登録できます');
       }
-    },
-    [aiStatus.available, mode],
-  );
+    } catch {
+      showToast('AI応答が混み合っています。下のフォームから登録できます');
+    } finally {
+      setAiLoading(false);
+    }
+  }, [aiStatus.available, aiLoading, mode, history, aiExcludedNames, ranked, showToast]);
 
   // Start a new game
   const startGame = useCallback(
@@ -401,55 +360,10 @@ export default function App() {
     [allGears, telemetry.popularityBoost, resetAiState],
   );
 
-  // Handle opening multi-choice shortcut
-  const handleMultiChoice = useCallback(
-    (option: MultiChoiceOption) => {
-      if (phase !== 'playing' || !openingMultiChoice || aiLoading) return;
-      playStompClick();
-      const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
-      const { nextProbs, nextHistory } = applyMultiChoiceOption(
-        modeItems,
-        probabilities,
-        openingMultiChoice,
-        option,
-        history,
-        excludedIds,
-      );
-      setUndoStack((prev) => [...prev, snapshot]);
-      setProbabilities(nextProbs);
-      setHistory(nextHistory);
-      playAnswerTone(option.impliedAnswers.length > 0 ? 'yes' : 'unknown');
-    },
-    [phase, openingMultiChoice, aiLoading, probabilities, excludedIds, history, guessAttempts, modeItems],
-  );
-
-  // Handle user answer (Bayesian OR LLM open-world mode)
+  // Handle user answer (100% 0ms local Bayesian inference)
   const handleAnswer = useCallback(
     (answer: AnswerValue) => {
-      if (phase !== 'playing' || aiLoading) return;
-
-      // LLM open-world mode step
-      if (aiModeActive && aiQuestion) {
-        const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
-        const nextHistory: AnswerRecord[] = [
-          ...history,
-          { questionId: `ai_q_${history.length + 1}`, questionText: aiQuestion, answer },
-        ];
-        setUndoStack((prev) => [...prev, snapshot]);
-        setHistory(nextHistory);
-        playAnswerTone(answer);
-        void triggerAiStep(nextHistory, aiExcludedNames, ranked).then((ok) => {
-          if (!ok) {
-            setAiModeActive(false);
-            setAiQuestion(null);
-            setAiHint(null);
-            showToast('AI応答が混み合っているためローカル解析を継続します');
-          }
-        });
-        return;
-      }
-
-      if (!activeQuestion) return;
+      if (phase !== 'playing' || !activeQuestion) return;
 
       const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
       const nextHistory: AnswerRecord[] = [
@@ -484,23 +398,6 @@ export default function App() {
       setProbabilities(nextProbs);
       setHistory(nextHistory);
 
-      // OOD (out-of-catalog) detected -> seamlessly hand off to LLM open-world engine
-      if (nextDiagnostics.isLikelyOutOfCatalog && aiStatus.available && !aiModeActive) {
-        playAnswerTone(answer);
-        showToast('⚡ 収録外モデルの可能性を検出！AIオープン推論へ切り替えます');
-        void triggerAiStep(nextHistory, aiExcludedNames, nextRanked).then((ok) => {
-          if (!ok) {
-            if (nextQuestions.length === 0 && nextRanked[0]) {
-              playEurekaChord();
-              setCurrentGuess(nextRanked[0].item);
-              setCurrentGuessFromAi(false);
-              setPhase('guessing');
-            }
-          }
-        });
-        return;
-      }
-
       if (
         shouldMakeGuess(
           nextRanked,
@@ -531,10 +428,6 @@ export default function App() {
     },
     [
       phase,
-      aiLoading,
-      aiModeActive,
-      aiQuestion,
-      aiExcludedNames,
       activeQuestion,
       probabilities,
       excludedIds,
@@ -543,16 +436,12 @@ export default function App() {
       modeItems,
       mode,
       telemetry.unknownRates,
-      ranked,
-      aiStatus.available,
-      triggerAiStep,
-      showToast,
     ],
   );
 
   // Undo last step
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0 || aiLoading) return;
+    if (undoStack.length === 0) return;
     playStompClick();
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
@@ -562,11 +451,8 @@ export default function App() {
     setGuessAttempts(prev.guessAttempts);
     setCurrentGuess(null);
     setCurrentGuessFromAi(false);
-    setAiModeActive(false);
-    setAiQuestion(null);
-    setAiHint(null);
     setPhase('playing');
-  }, [undoStack, aiLoading]);
+  }, [undoStack]);
 
   // Guess confirmation
   const handleGuessCorrect = () => {
@@ -636,7 +522,7 @@ export default function App() {
       { unknownRates: telemetry.unknownRates },
     );
 
-    if (nextAttempts >= MAX_GUESS_ATTEMPTS || (!aiStatus.available && nextRanked.length === 0)) {
+    if (nextAttempts >= MAX_GUESS_ATTEMPTS || nextRanked.length === 0) {
       playDefeatTone();
       setAiExcludedNames(nextAiExcluded);
       setExcludedIds(nextExcluded);
@@ -658,25 +544,6 @@ export default function App() {
     setCurrentGuess(null);
     setCurrentGuessFromAi(false);
 
-    // After 2 misses or when AI mode is active, ask LLM open-world engine
-    if ((nextAttempts >= 2 || aiModeActive || currentGuessFromAi) && aiStatus.available) {
-      setPhase('playing');
-      showToast('⚡ 再チューニング！AIオープン推論でさらに深掘りするぜ！');
-      void triggerAiStep(history, nextAiExcluded, nextRanked).then((ok) => {
-        if (!ok) {
-          if (nextQuestions.length === 0 && nextRanked[0]) {
-            setCurrentGuess(nextRanked[0].item);
-            setPhase('guessing');
-          } else if (nextQuestions.length === 0) {
-            playDefeatTone();
-            setStats(recordGameResult(false, history.length));
-            setPhase('player_won');
-          }
-        }
-      });
-      return;
-    }
-
     if (nextQuestions.length === 0) {
       if (nextRanked[0]) {
         setCurrentGuess(nextRanked[0].item);
@@ -692,24 +559,16 @@ export default function App() {
     }
   };
 
-  // Keyboard shortcuts during playing phase (supports 1-7 on multi-choice, 1-5 on binary)
+  // Keyboard shortcuts during playing phase (1-5 answers, Z/Backspace to undo)
   useEffect(() => {
-    if (phase !== 'playing' || showCatalog || aiLoading) return;
+    if (phase !== 'playing' || showCatalog) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (openingMultiChoice) {
-        const idx = Number(e.key) - 1;
-        if (Number.isInteger(idx) && idx >= 0 && idx < openingMultiChoice.options.length) {
-          handleMultiChoice(openingMultiChoice.options[idx]);
-          return;
-        }
-      } else {
-        if (e.key === '1') handleAnswer('yes');
-        else if (e.key === '2') handleAnswer('probably_yes');
-        else if (e.key === '3') handleAnswer('unknown');
-        else if (e.key === '4') handleAnswer('probably_no');
-        else if (e.key === '5') handleAnswer('no');
-      }
+      if (e.key === '1') handleAnswer('yes');
+      else if (e.key === '2') handleAnswer('probably_yes');
+      else if (e.key === '3') handleAnswer('unknown');
+      else if (e.key === '4') handleAnswer('probably_no');
+      else if (e.key === '5') handleAnswer('no');
       if ((e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') && undoStack.length > 0) {
         e.preventDefault();
         handleUndo();
@@ -717,16 +576,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    phase,
-    showCatalog,
-    aiLoading,
-    openingMultiChoice,
-    handleMultiChoice,
-    handleAnswer,
-    handleUndo,
-    undoStack.length,
-  ]);
+  }, [phase, showCatalog, handleAnswer, handleUndo, undoStack.length]);
 
   // Amp Mascot Mood & Dialogue
   const ampMood: AmpMood = useMemo(() => {
@@ -922,10 +772,17 @@ export default function App() {
                   ) : (
                     'BAYESIAN ENGINE READY'
                   )}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 text-[10px]">
+                    <Zap className="w-3 h-3" />
+                    0ms ベイズ推論
+                  </span>
                   {aiStatus.available && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[10px]">
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[10px]"
+                      title={`ON-DEMAND AI (${aiStatus.provider === 'gemini' ? 'Gemini' : 'Cloudflare Workers AI'})`}
+                    >
                       <Sparkles className="w-3 h-3" />
-                      HYBRID AI ({aiStatus.provider === 'gemini' ? 'GEMINI' : 'WORKERS AI'})
+                      敗北時AI推論可
                     </span>
                   )}
                 </div>
@@ -970,48 +827,38 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Mode Selection Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-7">
+              {/* Mode Selection Buttons (Guitar / Effector only) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mt-7">
                 <button
-                  onClick={() => startGame('all')}
-                  className="group relative p-4 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-zinc-950 text-left transition hover:brightness-110 active:scale-[0.98] shadow-xl shadow-amber-500/20 cursor-pointer"
+                  onClick={() => startGame('guitar')}
+                  className="group relative p-5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-zinc-950 text-left transition hover:brightness-110 active:scale-[0.98] shadow-xl shadow-amber-500/20 cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider bg-zinc-950/20 px-2 py-0.5 rounded-full">
-                      おすすめ
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider bg-zinc-950/20 px-2.5 py-0.5 rounded-full">
+                      <Guitar className="w-3.5 h-3.5" />
+                      GUITAR
                     </span>
                     <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
                   </div>
-                  <div className="text-lg font-black mt-2">全ジャンル挑戦</div>
-                  <div className="text-xs font-medium text-zinc-900/80 mt-0.5">
-                    ギター＋エフェクター 全 {allGears.length} 機種
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => startGame('guitar')}
-                  className="group p-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-white/10 hover:border-amber-500/50 text-left transition active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="flex items-center justify-between text-amber-400">
-                    <Guitar className="w-5 h-5" />
-                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:translate-x-1 group-hover:text-amber-400 transition" />
-                  </div>
-                  <div className="text-base font-black text-white mt-2">ギター限定モード</div>
-                  <div className="text-xs text-zinc-400 mt-0.5">
+                  <div className="text-xl font-black mt-2.5">ギターを当てる</div>
+                  <div className="text-xs font-semibold text-zinc-900/80 mt-0.5">
                     エレキ・アコギ・ホロウ等 {guitarCount} 機種
                   </div>
                 </button>
 
                 <button
                   onClick={() => startGame('effector')}
-                  className="group p-4 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800/90 border border-white/10 hover:border-emerald-500/50 text-left transition active:scale-[0.98] cursor-pointer"
+                  className="group relative p-5 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-zinc-950 text-left transition hover:brightness-110 active:scale-[0.98] shadow-xl shadow-emerald-500/20 cursor-pointer"
                 >
-                  <div className="flex items-center justify-between text-emerald-400">
-                    <Sliders className="w-5 h-5" />
-                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:translate-x-1 group-hover:text-emerald-400 transition" />
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider bg-zinc-950/20 px-2.5 py-0.5 rounded-full">
+                      <Sliders className="w-3.5 h-3.5" />
+                      EFFECTOR
+                    </span>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition" />
                   </div>
-                  <div className="text-base font-black text-white mt-2">エフェクター限定</div>
-                  <div className="text-xs text-zinc-400 mt-0.5">
+                  <div className="text-xl font-black mt-2.5">エフェクターを当てる</div>
+                  <div className="text-xs font-semibold text-zinc-900/80 mt-0.5">
                     歪み・空間・マルチ等 {effectorCount} 機種
                   </div>
                 </button>
@@ -1046,7 +893,7 @@ export default function App() {
                       </div>
                     </div>
                     <button
-                      onClick={() => startGame('all')}
+                      onClick={() => startGame(randomPromptGear.category)}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-black shrink-0 cursor-pointer hover:bg-emerald-400"
                     >
                       これで挑戦
@@ -1136,7 +983,7 @@ export default function App() {
         )}
 
         {/* ================= PLAYING SCREEN ================= */}
-        {phase === 'playing' && (aiLoading || aiModeActive || openingMultiChoice || activeQuestion) && (
+        {phase === 'playing' && activeQuestion && (
           <div className="space-y-4 animate-slide-up">
             {/* Top Status / VU Confidence Meter */}
             <div className="pedal-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
@@ -1146,22 +993,12 @@ export default function App() {
                 </span>
                 <span
                   className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
-                    aiModeActive
-                      ? 'bg-purple-500/20 border-purple-500/40 text-purple-200'
-                      : openingMultiChoice
-                        ? 'bg-amber-500/15 border-amber-500/35 text-amber-200'
-                        : diagnostics.strategy === 'top_k_duel'
-                          ? 'bg-sky-500/15 border-sky-500/35 text-sky-200'
-                          : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
+                    diagnostics.strategy === 'top_k_duel'
+                      ? 'bg-sky-500/15 border-sky-500/35 text-sky-200'
+                      : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
                   }`}
                 >
-                  {aiModeActive
-                    ? '🤖 AIオープン推論'
-                    : openingMultiChoice
-                      ? '⚡ 1問多択ショートカット'
-                      : diagnostics.strategy === 'top_k_duel'
-                        ? '🎯 TOP-3 直接対決'
-                        : '📊 ベイズ情報利得'}
+                  {diagnostics.strategy === 'top_k_duel' ? '🎯 TOP-3 直接対決' : '⚡ 0ms ベイズ推論'}
                 </span>
               </div>
 
@@ -1200,7 +1037,7 @@ export default function App() {
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={handleUndo}
-                  disabled={undoStack.length === 0 || aiLoading}
+                  disabled={undoStack.length === 0}
                   className="min-h-[40px] px-3 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-zinc-300 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                   title="1つ前の質問に戻る (Zキー)"
                 >
@@ -1220,84 +1057,44 @@ export default function App() {
 
             {/* Question Card + Amp Mascot */}
             <div className="pedal-card rounded-3xl p-5 sm:p-7 space-y-6">
-              {aiLoading ? (
-                <div className="flex flex-col items-center justify-center py-8 gap-4 text-center">
-                  <AmpMascot mood="thinking" confidence={confidence} size="md" />
-                  <div className="flex items-center gap-2 text-purple-300 font-bold text-sm">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    AIオープン推論エンジンが回答履歴をディープ解析中…
+              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                <AmpMascot mood={ampMood} confidence={confidence} size="md" />
+                <div className="flex-1 text-center sm:text-left space-y-2">
+                  <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                    {ampSpeech}
                   </div>
-                  <p className="text-xs text-zinc-400">
-                    収録外モデルも含めて最適な次の1問または候補を探索しています
-                  </p>
+                  <h2
+                    key={activeQuestion.id}
+                    className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up"
+                  >
+                    {activeQuestion.text}
+                  </h2>
+                  {activeQuestion.hint && (
+                    <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
+                      <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                      {activeQuestion.hint}
+                    </p>
+                  )}
                 </div>
-              ) : openingMultiChoice ? (
-                <>
-                  <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-                    <AmpMascot mood={ampMood} confidence={confidence} size="md" />
-                    <div className="flex-1 text-center sm:text-left space-y-2">
-                      <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
-                        {ampSpeech}
-                      </div>
-                      <h2 className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up">
-                        {openingMultiChoice.text}
-                      </h2>
-                      {openingMultiChoice.hint && (
-                        <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
-                          <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                          {openingMultiChoice.hint}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <MultiChoiceCard
-                    question={openingMultiChoice}
-                    onSelect={handleMultiChoice}
-                    disabled={aiLoading}
-                  />
-                </>
-              ) : (
-                <>
-                  <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-                    <AmpMascot mood={ampMood} confidence={confidence} size="md" />
-                    <div className="flex-1 text-center sm:text-left space-y-2">
-                      <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
-                        {aiModeActive ? '収録外も射程内！AIオープン推論でさらに絞り込むぜ…' : ampSpeech}
-                      </div>
-                      <h2
-                        key={aiModeActive ? `ai-${history.length}` : activeQuestion?.id}
-                        className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up"
-                      >
-                        {aiModeActive && aiQuestion ? aiQuestion : activeQuestion?.text}
-                      </h2>
-                      {(aiModeActive ? aiHint : activeQuestion?.hint) && (
-                        <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
-                          <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                          {aiModeActive ? aiHint : activeQuestion?.hint}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+              </div>
 
-                  {/* 5 Answer Buttons */}
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-                    {ANSWER_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        onClick={() => handleAnswer(opt.value)}
-                        className={`relative min-h-[48px] py-3 sm:py-4 px-4 sm:px-2 rounded-2xl border font-bold transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-center gap-1 ${opt.style}`}
-                      >
-                        <span className="text-sm md:text-base font-black whitespace-nowrap">
-                          {opt.label}
-                        </span>
-                        <span className="hidden sm:inline-block font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
-                          KEY {opt.keyHint}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
+              {/* 5 Answer Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                {ANSWER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    onClick={() => handleAnswer(opt.value)}
+                    className={`relative min-h-[48px] py-3 sm:py-4 px-4 sm:px-2 rounded-2xl border font-bold transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-center gap-1 ${opt.style}`}
+                  >
+                    <span className="text-sm md:text-base font-black whitespace-nowrap">
+                      {opt.label}
+                    </span>
+                    <span className="hidden sm:inline-block font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
+                      KEY {opt.keyHint}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Collapsible Answer History Timeline */}
@@ -1392,6 +1189,15 @@ export default function App() {
                     {currentGuess.priceRange}
                   </span>
                 </div>
+                <a
+                  href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(formatGearDisplayName(currentGuess))}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition"
+                >
+                  実物写真を見る
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
               </div>
 
               <div className="md:col-span-2 space-y-3">
@@ -1416,6 +1222,12 @@ export default function App() {
                         {reason}
                       </span>
                     ))}
+                  </div>
+                )}
+                {currentGuessFromAi && aiReasoning && (
+                  <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/25 text-xs text-purple-200/90 leading-relaxed">
+                    <strong className="text-purple-300 mr-1">🤖 AI推理メモ:</strong>
+                    {aiReasoning}
                   </div>
                 )}
                 <p className="text-sm text-zinc-300 leading-relaxed">{currentGuess.description}</p>
@@ -1551,14 +1363,36 @@ export default function App() {
                 </p>
               </div>
             ) : (
-              <TeachGearForm
-                allItems={allGears}
-                suggestedItems={ranked.slice(0, 8).map((r) => r.item)}
-                history={history}
-                defaultCategory={inferredCategory}
-                onSelectExisting={handleSelectExistingTaught}
-                onRegisterNew={handleRegisterNewGear}
-              />
+              <div className="space-y-4">
+                {aiStatus.available && (
+                  <button
+                    onClick={handleAskAiOneShot}
+                    disabled={aiLoading}
+                    className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-purple-600/90 to-indigo-600/90 hover:brightness-110 disabled:opacity-60 disabled:cursor-wait border border-purple-400/40 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20 transition active:scale-[0.98] cursor-pointer"
+                  >
+                    {aiLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        AIが一発推理中…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 shrink-0" />
+                        回答履歴からAIに一発推理させる（
+                        {aiStatus.provider === 'gemini' ? 'Gemini' : 'Cloudflare Workers AI'}）
+                      </>
+                    )}
+                  </button>
+                )}
+                <TeachGearForm
+                  allItems={allGears}
+                  suggestedItems={ranked.slice(0, 8).map((r) => r.item)}
+                  history={history}
+                  defaultCategory={inferredCategory}
+                  onSelectExisting={handleSelectExistingTaught}
+                  onRegisterNew={handleRegisterNewGear}
+                />
+              </div>
             )}
 
             {/* Share Victory */}

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, Search, Sparkles, Trash2, X } from 'lucide-react';
 import type { GearCategory, GearItem, GearSubCategory } from '../types';
 import { GearVisual } from './GearVisual';
+import { formatGearDisplayName } from '../utils/shareCard';
 
 interface CatalogModalProps {
   open: boolean;
@@ -241,6 +242,15 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                       {selectedGear.priceRange}
                     </span>
                   </div>
+                  <a
+                    href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(formatGearDisplayName(selectedGear))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition"
+                  >
+                    実物写真を見る
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
                 </div>
                 <div className="md:col-span-2 space-y-3">
                   <div>

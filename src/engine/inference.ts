@@ -44,6 +44,18 @@ const S_TIER_POPULAR_IDS = new Set<string>([
   'extra_g_squier_strat',
   'extra_g_epiphone_lp_standard',
   'extra_g_gibson_lp_studio',
+  'extra_g_fender_tele_50s',
+  'extra_g_fender_tele_60s',
+  'extra_g_fender_strat_50s',
+  'extra_g_fender_strat_60s',
+  'extra_g_fender_strat_70s',
+  'extra_g_yamaha_pacifica_612',
+  'extra_g_yamaha_pacifica_611',
+  'extra_g_gibson_lp_standard_60s',
+  'extra_g_gibson_sg_61',
+  'extra_g_prs_se_custom_24',
+  'extra_g_squier_tele',
+  'extra_g_epiphone_sg_standard',
   // Ultra-iconic effectors
   'eff-ibanez-ts9',
   'eff-ibanez-ts808',
@@ -366,8 +378,14 @@ export function getRankedCandidates(
  */
 const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
   // 年代（相互矛盾）
-  is_modern_2000s: ['is_vintage_classic'],
+  is_modern_2000s: ['is_vintage_classic', 'g_50s_vintage_spec', 'g_60s_slim_spec', 'g_70s_large_head_spec'],
   is_vintage_classic: ['is_modern_2000s'],
+  g_50s_vintage_spec: ['g_60s_slim_spec', 'g_70s_large_head_spec', 'is_modern_2000s'],
+  g_60s_slim_spec: ['g_50s_vintage_spec', 'g_70s_large_head_spec', 'is_modern_2000s'],
+  g_70s_large_head_spec: ['g_50s_vintage_spec', 'g_60s_slim_spec', 'is_modern_2000s'],
+  // 指板（相互矛盾）
+  g_maple_fingerboard: ['g_rosewood_fingerboard'],
+  g_rosewood_fingerboard: ['g_maple_fingerboard'],
   // 価格帯（相互矛盾）
   is_high_end: ['is_budget_friendly'],
   is_budget_friendly: ['is_high_end'],
@@ -412,13 +430,14 @@ const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
   e_is_tremolo: ['e_is_flanger', 'e_sub_chorus_vib', 'e_sub_phase_flange'],
   e_is_autowah: ['e_has_treadle'],
   // エフェクターブランド → 国籍・他ブランドは自明/矛盾
-  e_brand_boss: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_boss_pedal_switch', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
-  e_brand_ehx: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
-  e_brand_mxr_dunlop: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
-  e_brand_ibanez_maxon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
-  e_brand_strymon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
-  e_brand_zoom_korg: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_boutique'],
-  e_brand_tc_digitech_line6: ['e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_zoom_korg', 'e_brand_boutique'],
+  e_brand_boss: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_boss_pedal_switch', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_ehx: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_mxr_dunlop: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_ibanez_maxon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_strymon: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_zoom_korg: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_tc_digitech_line6: ['e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_zoom_korg', 'e_brand_boutique', 'e_brand_jp_boutique'],
+  e_brand_jp_boutique: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'e_brand_boss', 'e_brand_ehx', 'e_brand_mxr_dunlop', 'e_brand_ibanez_maxon', 'e_brand_strymon', 'e_brand_tc_digitech_line6', 'e_brand_zoom_korg', 'e_brand_boutique'],
 };
 
 /**
@@ -931,7 +950,7 @@ export function selectNextQuestion(
 }
 
 /**
- * 魔人が「これだ！」と推測を提示すべきタイミングか判定
+ * AMP-9000が「これだ！」と推測を提示すべきタイミングか判定
  */
 export function shouldMakeGuess(
   ranked: RankedCandidate[],
@@ -965,7 +984,7 @@ export function shouldMakeGuess(
 }
 
 /**
- * 魔人の確信度（0〜100%）を計算（UIのゲージ・表情連動用）
+ * AMP-9000の確信度（0〜100%）を計算（UIのゲージ・表情連動用）
  */
 export function computeConfidencePercent(ranked: RankedCandidate[], totalCount: number): number {
   if (ranked.length === 0 || totalCount <= 1) return 0;
@@ -976,7 +995,7 @@ export function computeConfidencePercent(ranked: RankedCandidate[], totalCount: 
 }
 
 /**
- * 魔人がなぜこの機材だと推理したか、回答履歴と強く一致した特徴ラベルを抽出する
+ * AMP-9000がなぜこの機材だと推理したか、回答履歴と強く一致した特徴ラベルを抽出する
  */
 export function extractInferenceReasons(gear: GearItem, history: AnswerRecord[]): string[] {
   const reasons: { label: string; score: number }[] = [];
