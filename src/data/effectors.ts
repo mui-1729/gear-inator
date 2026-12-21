@@ -2775,6 +2775,7 @@ export const EFFECTORS: GearItem[] = [
       e_color_black_silver: 1,
       e_form_large_multi: 1,
       e_has_screen: 1,
+      e_has_touchscreen: 1,
       e_brand_boutique: 1,
       e_digital: 1,
       e_amp_in_box: 1,
