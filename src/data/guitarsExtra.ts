@@ -1802,6 +1802,7 @@ export const EXTRA_GUITARS: GearItem[] = [
     trivia:
       '814ceの華やかなローズウッド＋豪華装飾に対し、314ceはサテン仕上げのサペリ（マホガニー近縁材）と控えめな装飾でコストと実用性を最適化。「最初の本気USA製エレアコ」の不動のベストセラーである。',
     features: {
+      g_taylor_300: 1,
       is_guitar: 1,
       origin_usa: 1,
       is_modern_2000s: 0.8,

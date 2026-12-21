@@ -946,12 +946,12 @@ export function evaluateCandidateQuestions(
 
     const baseIG = isTopKDuel ? 0.45 * rawIG + 0.55 * top3Separation : rawIG;
 
-    // 序盤（0〜5問目）は明確な大分類・見た目・ブランドを強く優先し、主観質問を終盤へ温存
+    // 序盤は大分類を優先しつつ、情報利得の高い質問が埋もれないよう重みを抑える
     const earlyWeight =
       history.length < 5 && question.priority
-        ? 1 + (question.priority - 1) * (1 - history.length / 5)
+        ? 1 + 0.25 * (question.priority - 1) * (1 - history.length / 5)
         : 1;
-    const easeWeight = question.ease ?? 1.0;
+    const easeWeight = Math.sqrt(question.ease ?? 1.0);
     const unknownFactor = 1 - Math.min(0.65, (options?.unknownRates?.[question.id] ?? 0) * 0.75);
 
     evaluations.push({
@@ -1001,12 +1001,9 @@ export function shouldMakeGuess(
   if (questionCount >= maxQuestions) return true;
   if (questionCount < minQuestions && top < 0.92) return false;
 
-  // 1位が圧倒的（確率74%以上 かつ 2位の3.0倍以上）
-  if (top >= 0.74 && ratio >= 3.0) return true;
-  // 10問以上聞いていて確率58%以上 かつ 2位の2.3倍以上
-  if (questionCount >= 10 && top >= 0.58 && ratio >= 2.3) return true;
-  // 14問以上聞いていて確率45%以上 かつ 2位の1.9倍以上
-  if (questionCount >= 14 && top >= 0.45 && ratio >= 1.9) return true;
+  // 先頭候補が過半数を占め、次点に十分な差があれば早めに推理する。
+  if (top >= 0.55 && ratio >= 2.3) return true;
+  if (questionCount >= 10 && top >= 0.45 && ratio >= 1.9) return true;
 
   return false;
 }
@@ -1080,11 +1077,31 @@ export function createSnapshot(
   excludedIds: string[],
   history: AnswerRecord[],
   guessAttempts: number,
+  aiExcludedNames: string[],
 ): InferenceSnapshot {
   return {
+    aiExcludedNames: [...aiExcludedNames],
     probabilities: { ...probabilities },
     excludedIds: [...excludedIds],
     history: [...history],
     guessAttempts,
   };
+}
+
+export const MAX_GUESS_ATTEMPTS = 3;
+
+export function decideTurn(
+  items: GearItem[], probs: Record<string, number>, mode: GameMode,
+  history: AnswerRecord[], excluded: string[], attempts: number,
+  unknownRates: Record<string, number> = {}, afterMiss = false,
+) {
+  const ranked = getRankedCandidates(items, probs);
+  if (!ranked.length || attempts >= MAX_GUESS_ATTEMPTS) return { action: 'end' } as const;
+  const questions = evaluateCandidateQuestions(items, probs, mode, history, excluded,
+    attempts > 0, { unknownRates });
+  const diagnostics = computeMatchDiagnostics(items, probs, history, attempts);
+  if (!questions.length || (!afterMiss && shouldMakeGuess(
+    ranked, history.length, attempts, true, diagnostics,
+  ))) return { action: 'guess', item: ranked[0].item } as const;
+  return { action: 'ask', question: questions[0].question } as const;
 }

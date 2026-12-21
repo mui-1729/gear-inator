@@ -8,12 +8,12 @@
 import { BUILTIN_GEARS } from '../src/data/index.ts';
 import { QUESTION_MAP, QUESTIONS } from '../src/data/questions.ts';
 import {
-  evaluateCandidateQuestions,
+  decideTurn,
   excludeCandidate,
   getFeatureValue,
-  getRankedCandidates,
+  filterItemsByMode,
   initializeProbabilities,
-  shouldMakeGuess,
+  computeMatchDiagnostics,
   updateProbabilities,
 } from '../src/engine/inference.ts';
 import type { AnswerRecord, AnswerValue, GearItem } from '../src/types.ts';
@@ -64,71 +64,109 @@ for (const group of collisions) {
   console.log('  Collision:', group.map((g) => `${g.brand} ${g.name}`).join(' === '));
 }
 
-// 3. Simulate every item in 'all' mode
-let firstTryHits = 0;
-let within3Hits = 0;
-let totalQuestions = 0;
-const misses: { target: string; guessed: string[]; questions: number }[] = [];
+if (duplicateIds.length || invalidKeys.length || collisions.length) process.exitCode = 1;
 
-for (const target of BUILTIN_GEARS) {
-  let probs = initializeProbabilities(BUILTIN_GEARS);
+type Scenario =
+  | 'ideal'
+  | 'unknown'
+  | 'mistake'
+  | 'threeMistakes'
+  | 'probable'
+  | 'outside'
+  | 'telemetry'
+  | 'mixed';
+const pools = {
+  guitar: filterItemsByMode(BUILTIN_GEARS, 'guitar'),
+  effector: filterItemsByMode(BUILTIN_GEARS, 'effector'),
+  all: BUILTIN_GEARS,
+};
+const cache = new Map<string, ReturnType<typeof decideTurn>>();
+function simulate(target: GearItem, scenario: Scenario) {
+  const mode = scenario === 'mixed' ? 'all' : target.category;
+  const outside = scenario === 'outside';
+  const items = outside ? pools[mode].filter((g) => g.id !== target.id) : pools[mode];
+  const telemetry = scenario === 'telemetry';
+  const rates: Record<string, number> = telemetry ? { origin_usa: 0.4, g_electric: 0.2 } : {};
+  let probs = initializeProbabilities(items, [], telemetry ? { [items[0].id]: 1.4 } : {});
   const excluded: string[] = [];
   const history: AnswerRecord[] = [];
-  let guessAttempts = 0;
-  let hitAttempt = -1;
-  const guessedNames: string[] = [];
-
-  for (let step = 0; step < 30; step++) {
-    const evals = evaluateCandidateQuestions(BUILTIN_GEARS, probs, 'all', history, excluded);
-    const ranked = getRankedCandidates(BUILTIN_GEARS, probs);
-
-    if (shouldMakeGuess(ranked, history.length, guessAttempts, evals.length > 0)) {
-      const guess = ranked[0]?.item;
-      if (!guess) break;
-      guessedNames.push(`${guess.brand} ${guess.name}`);
-      if (guess.id === target.id) {
-        hitAttempt = guessAttempts + 1;
-        break;
+  let afterMiss = false;
+  let flagged = false;
+  let key = telemetry ? 'boost-' + mode : mode;
+  for (let step = 0; step < 35; step++) {
+    let turn = outside ? undefined : cache.get(key);
+    if (!turn) {
+      turn = decideTurn(items, probs, mode, history, excluded, excluded.length, rates, afterMiss);
+      if (!outside) cache.set(key, turn);
+    }
+    if (turn.action === 'end') break;
+    if (turn.action === 'guess') {
+      if (outside && !excluded.length) {
+        flagged = computeMatchDiagnostics(items, probs, history, 0).isLikelyOutOfCatalog;
       }
-      guessAttempts++;
-      if (guessAttempts >= 3) break;
-      excluded.push(guess.id);
-      probs = excludeCandidate(probs, guess.id);
+      if (turn.item.id === target.id)
+        return { hit: excluded.length + 1, questions: history.length, flagged };
+      excluded.push(turn.item.id);
+      probs = excludeCandidate(probs, turn.item.id);
+      key += '/miss';
+      afterMiss = true;
       continue;
     }
-
-    if (evals.length === 0) break;
-    const q = evals[0].question;
-    const ans = answerForFeature(getFeatureValue(target, q));
-    history.push({ questionId: q.id, questionText: q.text, answer: ans });
-    probs = updateProbabilities(BUILTIN_GEARS, probs, q.id, ans, excluded);
+    const q = turn.question;
+    let answer = answerForFeature(getFeatureValue(target, q));
+    if (scenario === 'unknown' && history.length % 5 === 2) answer = 'unknown';
+    if (
+      (scenario === 'mistake' && history.length === 2) ||
+      (scenario === 'threeMistakes' && [1, 2, 3].includes(history.length))
+    )
+      answer = answer.includes('yes') ? 'no' : 'yes';
+    if (scenario === 'probable' && (answer === 'yes' || answer === 'no'))
+      answer = answer === 'yes' ? 'probably_yes' : 'probably_no';
+    history.push({ questionId: q.id, questionText: q.text, answer });
+    probs = updateProbabilities(items, probs, q.id, answer, excluded);
+    key += '/' + answer;
+    afterMiss = false;
   }
-
-  if (hitAttempt === 1) firstTryHits++;
-  if (hitAttempt >= 1 && hitAttempt <= 3) {
-    within3Hits++;
-    totalQuestions += history.length;
-  } else {
-    misses.push({
-      target: `${target.brand} ${target.name} (${target.id})`,
-      guessed: guessedNames,
-      questions: history.length,
-    });
-  }
+  return { hit: 0, questions: history.length, flagged };
 }
 
-console.log(`\n=== SIMULATION RESULTS (ALL MODE) ===`);
-console.log(
-  `1st-Guess Accuracy: ${firstTryHits}/${BUILTIN_GEARS.length} (${((firstTryHits / BUILTIN_GEARS.length) * 100).toFixed(1)}%)`,
-);
-console.log(
-  `Within-3-Guesses Accuracy: ${within3Hits}/${BUILTIN_GEARS.length} (${((within3Hits / BUILTIN_GEARS.length) * 100).toFixed(1)}%)`,
-);
-console.log(`Average Questions to Hit: ${(totalQuestions / Math.max(1, within3Hits)).toFixed(2)}`);
-
-if (misses.length > 0) {
-  console.log(`\nMissed Items (${misses.length}):`);
-  for (const m of misses) {
-    console.log(`  - ${m.target} | guessed: [${m.guessed.join(', ')}] (${m.questions}q)`);
+function run(scenario: Scenario, targets: GearItem[]) {
+  const results = targets.map((t) => simulate(t, scenario));
+  const first = results.filter((r) => r.hit === 1).length;
+  const hits = results.filter((r) => r.hit).length;
+  const mean = results.reduce((a, r) => a + r.questions, 0) / results.length;
+  console.log(scenario, {
+    count: targets.length,
+    first,
+    hits,
+    mean: mean.toFixed(2),
+    ...(scenario === 'outside' && {
+      flaggedBeforeFirstGuess: results.filter((r) => r.flagged).length,
+    }),
+  });
+  if (
+    ['unknown', 'mistake', 'probable', 'telemetry'].includes(scenario) &&
+    hits / targets.length < 0.9
+  )
+    process.exitCode = 1;
+  if (scenario === 'ideal' && (mean > 12.5 || first / targets.length < 0.95)) process.exitCode = 1;
+  if (scenario === 'ideal' || scenario === 'mixed') {
+    console.log(
+      'Missed:',
+      targets.filter((_, i) => !results[i].hit).map((t) => t.id),
+    );
+    if (hits !== targets.length || first / targets.length < 0.94 || mean > 14) process.exitCode = 1;
   }
 }
+run('ideal', BUILTIN_GEARS);
+if (process.argv.includes('--mixed')) run('mixed', BUILTIN_GEARS);
+const sample = BUILTIN_GEARS.filter((g, i) => i % 24 === 0 || g.brand === 'Taylor');
+for (const scenario of [
+  'unknown',
+  'mistake',
+  'threeMistakes',
+  'probable',
+  'outside',
+  'telemetry',
+] as const)
+  run(scenario, sample);

@@ -123,6 +123,7 @@ export interface QuestionEvaluation {
 }
 
 export interface InferenceSnapshot {
+  aiExcludedNames: string[];
   probabilities: Record<string, number>;
   excludedIds: string[];
   history: AnswerRecord[];

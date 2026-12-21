@@ -26,7 +26,7 @@ export async function fetchTrendingGears(): Promise<TrendingGearEntry[]> {
     .order('created_at', { ascending: false })
     .limit(120);
 
-  if (error || !data) return [];
+  if (error || !data) throw error ?? new Error('Missing cloud data');
 
   const counts = new Map<string, TrendingGearEntry>();
   for (const row of data) {
@@ -58,7 +58,7 @@ export async function fetchCommunityCustomGears(): Promise<GearItem[]> {
     .order('created_at', { ascending: false })
     .limit(200);
 
-  if (error || !data) return [];
+  if (error || !data) throw error ?? new Error('Missing cloud data');
 
   return data.map((row) => ({
     id: String(row.id),
@@ -114,7 +114,7 @@ export async function pushCommunityCustomGear(gear: GearItem): Promise<boolean> 
 export async function fetchGlobalStats(): Promise<GlobalStats | null> {
   if (!isSupabaseConfigured || !supabase) return null;
   const { data, error } = await supabase.from('global_play_stats').select('*').single();
-  if (error || !data) return null;
+  if (error || !data) throw error ?? new Error('Missing cloud data');
   return {
     totalGames: Number(data.total_games ?? 0),
     genieWins: Number(data.genie_wins ?? 0),
@@ -156,7 +156,7 @@ export async function fetchCommunityFeatureVotes(): Promise<CommunityVoteMap> {
     .select('gear_id, question_id, score_sum, vote_count')
     .limit(5000);
 
-  if (error || !data) return {};
+  if (error || !data) throw error ?? new Error('Missing cloud data');
 
   const map: CommunityVoteMap = {};
   for (const row of data) {
@@ -195,10 +195,11 @@ export async function submitCommunityFeatureVotes(
 
   if (votes.length === 0) return;
 
-  await supabase.rpc('record_feature_votes', {
+  const { error } = await supabase.rpc('record_feature_votes', {
     p_gear_id: gearId,
     p_votes: votes,
   });
+  if (error) throw error;
 }
 
 /**
@@ -233,53 +234,41 @@ export async function fetchLearningTelemetry(): Promise<{
   if (!isSupabaseConfigured || !supabase) {
     return { unknownRates: {}, popularityBoost: {} };
   }
-  try {
-    const { data, error } = await supabase
-      .from('play_sessions')
-      .select('gear_id, answers')
-      .order('created_at', { ascending: false })
-      .limit(200);
-
-    if (error || !data) {
-      return { unknownRates: {}, popularityBoost: {} };
+  const { data, error } = await supabase
+    .from('play_sessions')
+    .select('gear_id, answers')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error || !data) throw error ?? new Error('Missing telemetry');
+  const gearCounts = new Map<string, number>();
+  const qStats = new Map<string, { total: number; unknown: number }>();
+  for (const row of data) {
+    if (row.gear_id) {
+      const id = String(row.gear_id);
+      gearCounts.set(id, (gearCounts.get(id) ?? 0) + 1);
     }
-
-    const gearCounts = new Map<string, number>();
-    const qStats = new Map<string, { total: number; unknown: number }>();
-
-    for (const row of data) {
-      if (row.gear_id) {
-        const id = String(row.gear_id);
-        gearCounts.set(id, (gearCounts.get(id) ?? 0) + 1);
-      }
-      if (Array.isArray(row.answers)) {
-        for (const entry of row.answers) {
-          if (!entry || typeof entry !== 'object') continue;
-          const q = (entry as { q?: unknown }).q;
-          const a = (entry as { a?: unknown }).a;
-          if (typeof q !== 'string' || typeof a !== 'string') continue;
-          const prev = qStats.get(q) ?? { total: 0, unknown: 0 };
-          prev.total += 1;
-          if (a === 'unknown') prev.unknown += 1;
-          qStats.set(q, prev);
-        }
+    if (Array.isArray(row.answers)) {
+      for (const entry of row.answers) {
+        if (!entry || typeof entry !== 'object') continue;
+        const q = (entry as { q?: unknown }).q;
+        const a = (entry as { a?: unknown }).a;
+        if (typeof q !== 'string' || typeof a !== 'string') continue;
+        const prev = qStats.get(q) ?? { total: 0, unknown: 0 };
+        prev.total += 1;
+        if (a === 'unknown') prev.unknown += 1;
+        qStats.set(q, prev);
       }
     }
-
-    const unknownRates: Record<string, number> = {};
-    for (const [qId, stat] of qStats.entries()) {
-      if (stat.total >= 5) {
-        unknownRates[qId] = Number((stat.unknown / stat.total).toFixed(3));
-      }
-    }
-
-    const popularityBoost: Record<string, number> = {};
-    for (const [gearId, count] of gearCounts.entries()) {
-      popularityBoost[gearId] = Number(Math.min(2.2, 1 + Math.log1p(count) * 0.35).toFixed(3));
-    }
-
-    return { unknownRates, popularityBoost };
-  } catch {
-    return { unknownRates: {}, popularityBoost: {} };
   }
+  const unknownRates: Record<string, number> = {};
+  for (const [qId, stat] of qStats.entries()) {
+    if (stat.total >= 5) {
+      unknownRates[qId] = Number((stat.unknown / stat.total).toFixed(3));
+    }
+  }
+  const popularityBoost: Record<string, number> = {};
+  for (const [gearId, count] of gearCounts.entries()) {
+    popularityBoost[gearId] = Number(Math.min(2.2, 1 + Math.log1p(count) * 0.35).toFixed(3));
+  }
+  return { unknownRates, popularityBoost };
 }

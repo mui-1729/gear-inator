@@ -225,6 +225,7 @@ export async function checkAiEngineStatus(): Promise<{ available: boolean; provi
  */
 export async function requestAiOpenWorldStep(
   req: AiGuessRequest,
+  signal?: AbortSignal,
 ): Promise<AiGuessResponse | null> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), GUESS_TIMEOUT_MS);
@@ -237,7 +238,7 @@ export async function requestAiOpenWorldStep(
         Accept: 'application/json',
       },
       body: JSON.stringify(req),
-      signal: controller.signal,
+      signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
 
     if (!response.ok) {

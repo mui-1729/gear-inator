@@ -366,6 +366,15 @@ export const QUESTIONS: Question[] = [
     shortLabel: 'Yamaha',
   },
   {
+    id: 'g_taylor_300',
+    text: 'Taylor の300シリーズ（314ce など）ですか？',
+    scope: 'guitar',
+    defaultValue: 0,
+    requires: [{ featureId: 'g_brand_martin_taylor', expected: 'yes' }],
+    strictness: 'hard',
+    shortLabel: 'Taylor 300シリーズ',
+  },
+  {
     id: 'g_brand_martin_taylor',
     text: 'Martin（マーティン）または Taylor（テイラー）のギターですか？',
     scope: 'guitar',

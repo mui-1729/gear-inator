@@ -23,15 +23,15 @@ export function loadCustomGears(): GearItem[] {
   }
 }
 
-export function saveCustomGear(gear: GearItem): GearItem[] {
+export function saveCustomGear(gear: GearItem) {
   const current = loadCustomGears();
   const next = [gear, ...current.filter((g) => g.id !== gear.id)];
   try {
     localStorage.setItem(CUSTOM_GEARS_KEY, JSON.stringify(next));
   } catch {
-    // ignore quota error
+    return { items: next, saved: false };
   }
-  return next;
+  return { items: next, saved: true };
 }
 
 export function deleteCustomGear(id: string): GearItem[] {

@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "verify-engine": "node --experimental-strip-types scripts/verify-engine.ts"
+    "verify-engine": "node --experimental-strip-types scripts/verify-engine.ts",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tools.json",
+    "test": "vitest run",
+    "update-catalog": "node --experimental-strip-types scripts/update-catalog.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
@@ -17,11 +20,15 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.7",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.7",
     "typescript": "~5.8.3",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "^3.2.6"
   }
 }
