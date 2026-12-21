@@ -16,6 +16,9 @@ export function buildXShareUrl(params: {
   customName?: string;
 }): string {
   const { gear, genieWon, questionCount, customName } = params;
+  const shareOrigin =
+    typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+  const urlLine = shareOrigin ? `${shareOrigin}\n` : '';
   let text = '';
 
   if (genieWon && gear) {
@@ -23,7 +26,7 @@ export function buildXShareUrl(params: {
       `🎸 ギアネイター（AMP-9000）に脳内の機材を見抜かれた！\n\n` +
       `【${formatGearDisplayName(gear)}】をわずか ${questionCount} 問でズバリ特定！⚡\n` +
       `真空管AIの機材スキャンがヤバすぎる…！\n\n` +
-      `https://gear-inator.s1f102503015.workers.dev\n` +
+      `${urlLine}` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   } else {
     const label = customName || gear?.name || '秘密の機材';
@@ -31,7 +34,7 @@ export function buildXShareUrl(params: {
       `🏆 ギアネイター（AMP-9000）をオーバーロードさせた！\n\n` +
       `【${label}】を ${questionCount} 問かけても特定できなかったぞ！🔥\n` +
       `新たな機材データをアンプAIに叩き込んでおいた！\n\n` +
-      `https://gear-inator.s1f102503015.workers.dev\n` +
+      `${urlLine}` +
       `#ギアネイター #ギター #エフェクター #機材沼`;
   }
 
