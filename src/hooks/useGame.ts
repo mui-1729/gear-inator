@@ -1,3 +1,4 @@
+import { AiError } from '../engine/aiFallback';
 import { needsModelDetail, modelKey } from '../engine/modelName';
 import { useCloudSync } from './useCloudSync';
 import { useRef, useCallback, useEffect, useMemo, useState } from 'react';
@@ -288,11 +289,11 @@ export function useGame() {
           setCurrentGuessFromAi(true);
           setPhase('guessing');
         } else {
-          showToast('AI応答が混み合っています。下のフォームから登録できます');
+          showToast('AIが有効な候補や次の質問を返せませんでした。再試行できます。');
         }
-      } catch {
+      } catch (error) {
         if (!request.signal.aborted)
-          showToast('AI応答が混み合っています。下のフォームから登録できます');
+          showToast(error instanceof AiError ? error.message : '追加推理を処理できませんでした。');
       } finally {
         if (pendingAi.current === request) {
           pendingAi.current = null;

@@ -9,6 +9,8 @@ import type {
 } from '../types';
 import { inferFeaturesFromHistory } from './inference.ts';
 
+export class AiError extends Error {}
+
 const STATUS_TIMEOUT_MS = 3000;
 const GUESS_TIMEOUT_MS = 14000;
 
@@ -221,7 +223,7 @@ export async function checkAiEngineStatus(): Promise<{ available: boolean; provi
 
 /**
  * オープンワールド AI に次の質問または最終推測をリクエストする（14秒タイムアウト）。
- * 失敗・タイムアウト時は null を返し、機材の登録フォームを残す。
+ * 中断・無効な回答は null、通信エラーは表示用の AiError を返す。
  */
 export async function requestAiOpenWorldStep(
   req: AiGuessRequest,
@@ -241,19 +243,23 @@ export async function requestAiOpenWorldStep(
       signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
     });
 
+    const data: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      return null;
+      const code = isRecord(data) ? data.error : null;
+      if (code === 'AI_DAILY_LIMIT') throw new AiError('AIの本日分の利用枠に達しました。');
+      if (code === 'AI_RATE_LIMIT' || response.status === 429)
+        throw new AiError('AIへのリクエストが集中しています。少し待って再試行してください。');
+      if (code === 'AI_TIMEOUT') throw new AiError('AIの応答がタイムアウトしました。');
+      if (code === 'AI_INVALID_OUTPUT') return null;
+      throw new AiError('AIサービスを利用できません。時間をおいて再試行してください。');
     }
-
-    const contentType = response.headers.get('content-type') ?? '';
-    if (!contentType.includes('application/json')) {
-      return null;
-    }
-
-    const data: unknown = await response.json();
     return validateAiGuessResponse(data);
-  } catch {
-    return null;
+  } catch (error) {
+    if (signal?.aborted) return null;
+    if (controller.signal.aborted)
+      throw new AiError('AIが14秒以内に応答しませんでした。再試行できます。');
+    if (error instanceof AiError) throw error;
+    throw new AiError('AIに接続できません。ネットワークを確認してください。');
   } finally {
     clearTimeout(timeoutId);
   }

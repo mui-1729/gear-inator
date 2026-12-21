@@ -873,6 +873,8 @@ export function evaluateCandidateQuestions(
     : [];
 
   const evaluations: QuestionEvaluation[] = [];
+  const japan = history.find(h => h.questionId === 'detail_mij')?.answer;
+  const mexico = history.find(h => h.questionId === 'detail_mexico')?.answer;
   const sixScrew = history.find(h => h.questionId === 'detail_screws')?.answer;
   const answered = new Set(history.filter(h => h.answer !== 'unknown').map(h => h.questionId));
   const previous = QUESTION_MAP[history.at(-1)?.questionId ?? ''];
@@ -882,7 +884,12 @@ export function evaluateCandidateQuestions(
     if (sixScrew === 'no' && question.exclusiveGroup === 'guitar_decade_spec' && !relaxExclusive) continue;
     if (question.id === 'g_nylon' && answered.has('detail_nylon')) continue;
     if (question.id.startsWith('detail_')) {
-      if (!(question.id in leader.features) || probs[leader.id] < 0.08) continue;
+      if (question.id === 'detail_mij' && mexico === 'yes') continue;
+      if (question.id === 'detail_mexico' && japan === 'yes') continue;
+      if (!(question.id in leader.features)) continue;
+      if (question.id === 'detail_mij') {
+        if (!history.some(h => h.questionId === 'g_brand_fender' && h.answer.includes('yes')) && probs[leader.id] < 0.15) continue;
+      } else if (probs[leader.id] < 0.08) continue;
       if (question.id === 'detail_bridge' && answered.has('g_pu_humbucker')) continue;
       if (question.id === 'detail_nylon' && askedIds.has('g_nylon')) continue;
     }

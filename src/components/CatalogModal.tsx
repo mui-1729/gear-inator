@@ -117,7 +117,10 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
   }, [items, categoryFilter]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query
+      .trim()
+      .toLowerCase()
+      .replace(/\bmij\b|メイドインジャパン|日本製フェンダー/g, 'made in japan');
     return items.filter((item) => {
       if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
       if (subFilter !== 'all' && item.subCategory !== subFilter) return false;

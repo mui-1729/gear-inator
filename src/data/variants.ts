@@ -1,6 +1,8 @@
 import type { GearItem, Question } from '../types';
+import { JAPAN_QUESTIONS } from './fenderJapan.ts';
 
 export const DETAIL_QUESTIONS: Question[] = [
+  ...JAPAN_QUESTIONS,
   {
     id: 'detail_screws',
     text: 'ブリッジの前縁を固定するネジは、横に6本並んでいますか？',

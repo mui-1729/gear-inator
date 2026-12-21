@@ -463,9 +463,11 @@ function stratClue(req: AiGuessRequest): AiGuessResponse | null {
     return null;
   const screws = /6点支持|ネジ.*6本|6本.*ネジ/;
   const mexico = /Mexico|メキシコ/i;
+  const japan = /Made in Japan|日本製ですか|日本で製造/i;
   const push = /プッシュ|トーンノブ.*押/;
   const prompts: [RegExp, string][] = [[screws, 'screws']];
-  if (!yes(screws)) {
+  if (yes(japan) || yes(screws) || answer(mexico) === 'no') prompts.push([japan, 'mij']);
+  if (!yes(screws) && !yes(japan)) {
     prompts.push([mexico, 'mexico']);
     if (yes(mexico)) prompts.push([/エッジ|指板の縁/, 'rolled']);
     else if (answer(mexico) === 'no') {
@@ -478,20 +480,44 @@ function stratClue(req: AiGuessRequest): AiGuessResponse | null {
     const value = answer(pattern);
     if (value === 'yes' || value === 'no') clues['detail_' + id] = Number(value === 'yes');
   }
+  if (yes(mexico) && !yes(japan)) clues.detail_mij = 0;
   const bridge = /リアのピックアップは2列|ハムバッカーが1基/;
   if (yes(/シングルコイル3基|シングルコイルが3基/)) clues.detail_bridge = 0;
   else if (yes(bridge)) clues.detail_bridge = 1;
   else if (answer(bridge) === 'no') clues.detail_bridge = 0;
   else if (answer(bridge) === undefined && answer(screws) === 'no')
     prompts.push([bridge, 'bridge']);
-  if (clues.detail_screws === 0 && clues.detail_bridge !== undefined) {
-    const matches = BUILTIN_GEARS.filter(
+  if (yes(japan) && yes(mexico)) return null;
+  const vintageJapan = yes(japan) && yes(screws) && clues.detail_bridge !== 1;
+  if (vintageJapan || (clues.detail_screws === 0 && clues.detail_bridge !== undefined)) {
+    let matches = BUILTIN_GEARS.filter(
       (g) =>
         g.features.detail_screws === 0 &&
         Object.entries(g.features).every(
           ([key, value]) => !key.startsWith('detail_') || clues[key] === value,
         ),
     );
+    if (vintageJapan) {
+      matches = BUILTIN_GEARS.filter(
+        (g) => g.features.detail_mij === 1 && g.features.detail_screws === 1,
+      );
+      const checks: [RegExp, string, string][] = [
+        [
+          /ラージヘッド|ヘッド.*大き/,
+          'g_70s_large_head_spec',
+          'ヘッドの先端が大きく膨らんだラージヘッドですか？',
+        ],
+        [/メイプル指板|指板.*明る/, 'g_maple_fingerboard', '指板は明るい色のメイプルですか？'],
+        [/ラッカー/, 'detail_lacquer', 'ボディはラッカー仕上げですか？'],
+      ];
+      for (const [pattern, key, question] of checks) {
+        const value = answer(pattern);
+        if (matches.length <= 1) break;
+        if (value === undefined) return { action: 'ask', provider: 'fallback', question };
+        if (value === 'yes' || value === 'no')
+          matches = matches.filter((g) => (g.features[key] ?? 0) > 0.5 === (value === 'yes'));
+      }
+    }
     if (matches.length === 1) {
       const model = matches[0];
       if (req.excludedNames.some((n) => normalizeModelName(n) === normalizeModelName(model.name)))
@@ -512,7 +538,7 @@ function stratClue(req: AiGuessRequest): AiGuessResponse | null {
       return {
         action: 'guess',
         provider: 'fallback',
-        reasoning: 'ブリッジ、製造国、ピックアップ配列と追加仕様が図鑑の候補に一致しました。',
+        reasoning: '製造国、ブリッジと追加の仕様が図鑑の候補に一致しました。',
         guess: {
           name,
           brand,
@@ -579,6 +605,12 @@ function validateAiOutput(
       .join(' ');
     const edition =
       /メキシコ|mexico|noiseless|プッシュ|ネック裏|エッジ|製造国|ラージヘッド|ヴィンテージ|ペグ|製造年|日本製|米国製|アメリカ製|USA製|V.Mod/i;
+    if (
+      strat &&
+      req.history.some((h) => /Made in Japan/i.test(h.question) && h.answer === 'yes') &&
+      /American |Made in Mexico|Player (II )?Stratocaster/i.test(name)
+    )
+      return null;
     if (needsModelDetail(brand, name) || (strat && !edition.test(evidence))) {
       const prompts: [RegExp, string][] = strat
         ? [
@@ -871,6 +903,8 @@ async function handleAiGuess(request: Request, env: Env): Promise<Response> {
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'unknown error';
         failures.push(`${model}: ${reason}`);
+        // Both models share the account's daily allocation.
+        if (/\b3036\b|daily free allocation/i.test(reason)) break;
         logEvent('warn', 'ai_provider_fail', {
           requestId,
           provider: 'cloudflare-workers-ai',
@@ -885,7 +919,19 @@ async function handleAiGuess(request: Request, env: Env): Promise<Response> {
   const detail =
     failures.length > 0 ? failures.join(' | ') : 'No AI provider binding or secret configured';
   logEvent('error', 'ai_unavailable', { requestId, detail });
-  return jsonResponse({ error: 'AI_UNAVAILABLE', detail }, 503);
+  const error = /\b3036\b|daily free allocation/i.test(detail)
+    ? 'AI_DAILY_LIMIT'
+    : /\b429\b|rate limit/i.test(detail)
+      ? 'AI_RATE_LIMIT'
+      : /timed out|timeout|aborted/i.test(detail)
+        ? 'AI_TIMEOUT'
+        : /failed validation|malformed|empty candidates|no text part/i.test(detail)
+          ? 'AI_INVALID_OUTPUT'
+          : 'AI_UNAVAILABLE';
+  return jsonResponse(
+    { error, requestId },
+    error === 'AI_DAILY_LIMIT' || error === 'AI_RATE_LIMIT' ? 429 : 503,
+  );
 }
 
 export default {

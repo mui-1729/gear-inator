@@ -5,8 +5,9 @@
 ## 特徴
 
 <!-- catalog:start -->
-- **全 566 機種収録（ギター 235 / エフェクター 331）**
+- **全 578 機種収録（ギター 247 / エフェクター 331）**
 <!-- catalog:end -->
+  - 図鑑で `MIJ` と検索すると、Fender Made in Japan の12機種を表示します。ブランド発祥国とは別に製造国を確認し、ブリッジ、指板、スイッチなどから仕様を絞ります。
   - エレキギター（Fender / Gibson / Squier / Epiphone / PRS / Ibanez / Yamaha / 国産名機 / ハイエンド / ヘッドレス / 多弦 / ビザール）、アコースティック、クラシック、特殊ギターまで網羅
   - 日本の現場でよく使われる定番エフェクター（BOSS / ZOOM / KORG / Vemuram / Limetone Audio / Vivie / KarDiaN / Leqtique / Xotic / Strymon / DigiTech / MXR / EHX / Line 6 / Neural DSP / Kemper 等）を網羅
 - **強化ベイズ推論 × Cloudflare Workers AI ハイブリッドエンジン**

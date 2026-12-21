@@ -185,6 +185,16 @@ export function needsModelDetail(brand: string, name: string): boolean {
     /\s+[/／]\s+|\s+or\s+|シリーズ(?:全般)?$|(?:タイプ|系|各種|など|全般)$|\bseries$/i.test(label)
   )
     return true;
+  const regionless = modelKey(label).replace(
+    /^(?:fender)?(?:madeinjapan|mij|日本製|フェンダージャパン)/,
+    '',
+  );
+  if (
+    !regionless ||
+    families.has(regionless) ||
+    /^(?:hybridii|traditional|heritage|japan|traditional[567]0s|heritage[567]0s)$/.test(regionless)
+  )
+    return true;
   const maker = modelKey(brand);
   const raw = modelKey(label);
   const key = maker && raw.startsWith(maker) ? raw.slice(maker.length) : raw;
