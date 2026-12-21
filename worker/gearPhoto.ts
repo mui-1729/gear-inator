@@ -1197,6 +1197,27 @@ async function fetchWikimediaPhoto(
     });
   }
 
+  // Fallback: when Wikipedia omits a pageimage (e.g., Fender Telecaster), search Commons by the series title.
+  const hint = findWikiSeriesHint(cleaned, category);
+  if (hint && hint.wikiTitle.toLowerCase() !== cleaned.cleaned.toLowerCase()) {
+    try {
+      const hintQuery = cleanGearQuery(hint.wikiTitle, cleaned.brandTokens.join(' '));
+      const hintCommonsHit = await fetchCommonsDirectPhoto(hintQuery);
+      if (hintCommonsHit) {
+        return {
+          ...hintCommonsHit,
+          isSeriesPhoto: hint.isSeriesPhoto || hintCommonsHit.isSeriesPhoto,
+        };
+      }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'unknown error';
+      logEvent('warn', 'gear_photo_commons_hint_error', {
+        q: hint.wikiTitle,
+        reason,
+      });
+    }
+  }
+
   return null;
 }
 
