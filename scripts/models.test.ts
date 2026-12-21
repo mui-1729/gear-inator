@@ -99,3 +99,29 @@ it('distinguishes Player generations and pickup layouts with observable clues', 
     expect(ids.filter((id) => ['g_pu_humbucker', 'detail_bridge'].includes(id))).toHaveLength(1);
   }
 });
+
+it('uses visible Strat clues without calling the AI or repeating an unknown answer', async () => {
+  const history = [
+    { question: 'Fenderですか？', answer: 'yes' },
+    { question: 'ストラトタイプですか？', answer: 'yes' },
+  ];
+  for (const clue of ['6本', 'Mexico']) {
+    const response = await worker.fetch(
+      new Request('https://example.org/api/ai-guess', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'guitar',
+          turnCount: history.length,
+          history,
+          excludedNames: [],
+          topBayesCandidates: [],
+        }),
+      }),
+      { ASSETS: { fetch: async () => new Response('unused') } },
+    );
+    const data = (await response.json()) as { question: string };
+    expect(data.question).toContain(clue);
+    history.push({ question: data.question, answer: 'unknown' });
+  }
+});

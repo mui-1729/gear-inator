@@ -1,3 +1,4 @@
+import { DETAIL_QUESTIONS } from '../src/data/variants';
 import { needsModelDetail } from '../src/engine/modelName';
 import { handleGearPhoto } from './gearPhoto';
 
@@ -325,7 +326,7 @@ function buildSystemPrompt(): string {
     '5. 型番またはシリーズ・仕様を含む単一モデルを区別できた場合だけ action="guess"。Stratocaster、Les Paul、Tube Screamer等の総称、複数モデルの併記、根拠のない年式の補完は禁止。',
     `6. subCategory は必ず次のいずれかの文字列のみ使用すること: ${allowedSubCategories}`,
     '7. colorHex はその機材の象徴的なカラーを "#RRGGBB" 形式で返すこと。',
-    '9. 質問は外観・スイッチ・端子・搭載PUなど、候補を分ける観察可能な特徴を1つだけ聞くこと。型番やシリーズ名そのものを聞かない。',
+    '9. 質問は外観・スイッチ・端子・搭載PUなど、候補を分ける観察可能な特徴を1つだけ聞くこと。型番やシリーズ名そのものを聞かない。見分けにくい木材、内部の回路、好みのジャンルより、ネジの本数、スイッチやノブの位置、印刷された文字を優先する。',
     '8. 出力は前置きやMarkdownのコードフェンスを一切付けず、厳格なJSONオブジェクト1個のみを返すこと。',
     '',
     '【"ask" 時の出力JSONスキーマ】',
@@ -446,6 +447,29 @@ function extractJsonObject(raw: unknown): unknown | null {
   return null;
 }
 
+// Reuse the catalog's visible discriminators before asking the provider for a model.
+function stratClue(req: AiGuessRequest): AiGuessResponse | null {
+  const answer = (pattern: RegExp) => req.history.find((h) => pattern.test(h.question))?.answer;
+  const yes = (pattern: RegExp) => answer(pattern) === 'yes';
+  if (!yes(/ストラト|Stratocaster/i) || !yes(/Fender|フェンダー/i) || yes(/姉妹ブランド/))
+    return null;
+  const screws = /6点支持|ネジ.*6本|6本.*ネジ/;
+  const mexico = /Mexico|メキシコ/i;
+  const push = /プッシュ|トーンノブ.*押/;
+  const prompts: [RegExp, string][] = [[screws, 'screws']];
+  if (!yes(screws)) {
+    prompts.push([mexico, 'mexico']);
+    if (yes(mexico)) prompts.push([/エッジ|指板の縁/, 'rolled']);
+    else if (answer(mexico) === 'no') {
+      prompts.push([push, 'push']);
+      if (!yes(push)) prompts.push([/Noiseless|ノイズレス/i, 'noiseless']);
+    }
+  }
+  const next = prompts.find(([pattern]) => answer(pattern) === undefined);
+  const q = next && DETAIL_QUESTIONS.find((item) => item.id === 'detail_' + next[1]);
+  return q ? { action: 'ask', provider: 'fallback', question: q.text, hint: q.hint } : null;
+}
+
 function validateAiOutput(
   raw: unknown,
   provider: 'gemini' | 'cloudflare-workers-ai',
@@ -460,6 +484,10 @@ function validateAiOutput(
   if (action === 'ask') {
     const question = sanitizeText(parsed.question, 200);
     if (!question || question.length < 4) return null;
+    if (req.history.some((h) => normalizeModelName(h.question) === normalizeModelName(question)))
+      return null;
+    if (/ボディ.*(?:材質|アルダー|マホガニー|アッシュ)|型番は|モデル名は/.test(question))
+      return null;
     const hint = sanitizeText(parsed.hint, 160) || undefined;
     return {
       action: 'ask',
@@ -722,6 +750,8 @@ async function handleAiGuess(request: Request, env: Env): Promise<Response> {
     excludedCount: validatedReq.excludedNames.length,
   });
 
+  const clue = stratClue(validatedReq);
+  if (clue) return jsonResponse(clue, 200);
   const systemPrompt = buildSystemPrompt();
   const userPrompt = buildUserPrompt(validatedReq);
   const failures: string[] = [];

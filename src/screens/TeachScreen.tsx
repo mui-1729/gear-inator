@@ -7,6 +7,7 @@ import type { Game } from '../hooks/useGame';
 export function TeachScreen({ game }: { game: Game }) {
   const {
     followUp,
+    followUpHint,
     unresolved,
     aiLoading,
     aiStatus,
@@ -61,6 +62,7 @@ export function TeachScreen({ game }: { game: Game }) {
               <div className="space-y-3 text-center">
                 <p className="text-sm text-purple-300">モデルを絞り込む追加質問</p>
                 <p className="font-bold">{followUp}</p>
+                {followUpHint && <p className="text-sm text-zinc-300">{followUpHint}</p>}
                 <div className="flex flex-wrap gap-3 justify-center">
                   {(
                     [

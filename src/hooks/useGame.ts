@@ -195,6 +195,7 @@ export function useGame() {
   );
 
   const [followUp, setFollowUp] = useState('');
+  const [followUpHint, setFollowUpHint] = useState('');
   const [aiAnswers, setAiAnswers] = useState<{ question: string; answer: AnswerValue }[]>([]);
   const [unresolved, setUnresolved] = useState(false);
   const pendingAi = useRef<AbortController | null>(null);
@@ -263,7 +264,10 @@ export function useGame() {
             history.some((h) => h.questionText === res.question)
           ) {
             setUnresolved(true);
-          } else setFollowUp(res.question);
+          } else {
+            setFollowUp(res.question);
+            setFollowUpHint(res.hint ?? '');
+          }
         } else if (res?.action === 'guess' && res.guess) {
           if (needsModelDetail(res.guess.brand, res.guess.name)) {
             setUnresolved(true);
@@ -650,6 +654,7 @@ export function useGame() {
   return {
     activeQuestion,
     followUp,
+    followUpHint,
     unresolved,
     aiLoading,
     aiProvider,
