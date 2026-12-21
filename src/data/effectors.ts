@@ -270,6 +270,8 @@ export const EFFECTORS: GearItem[] = [
       e_sub_od: 1,
       e_color_yellow_orange: 0.85,
       e_brand_jp_boutique: 1,
+      e_bare_metal_or_art_finish: 1,
+      e_has_lowcut_control: 1,
       e_transparent_klon: 1,
       e_amp_in_box: 0.9,
       e_many_knobs: 1,

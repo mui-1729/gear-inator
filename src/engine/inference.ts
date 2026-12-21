@@ -140,6 +140,17 @@ const S_TIER_POPULAR_IDS = new Set<string>([
   'exp_e_ehx_green_russian',
   'exp_e_mxr_duke_of_tone',
   'exp_e_dunlop_crybaby_mini',
+  // New-gen JP boutique staples (540-gear catalog)
+  'jpb_e_petla_noa',
+  'jpb_e_petla_ive',
+  'jpb_e_yos_smoggy',
+  'jpb_e_virtues_lander',
+  'jpb_e_virtues_stella',
+  'jpb_e_cult_ray',
+  'jpb_e_vemuram_tsv808',
+  'jpb_g_saito_s622',
+  'jpb_g_black_smoker_sigma',
+  'jpb_g_freedom_hydra',
 ]);
 
 const NICHE_LOW_PRIOR_IDS = new Set<string>([
@@ -421,13 +432,14 @@ const IMPLIES_SKIP_ON_YES: Record<string, string[]> = {
   g_pu_3pu: ['g_single_pu'],
   g_headless: ['g_hollow', 'g_semi_hollow', 'g_full_hollow'],
   // ギターブランド → 国籍・他ブランドは自明/矛盾
-  g_brand_fender: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_gibson: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_bolt_on', 'g_brand_fender', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_prs: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_ibanez: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_yamaha: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_martin_taylor: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
-  g_brand_gretsch_rick: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_boutique_metal'],
+  g_brand_fender: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_gibson: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_bolt_on', 'g_brand_fender', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_prs: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_ibanez: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_yamaha: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_martin_taylor: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_gretsch_rick', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_gretsch_rick: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_boutique_metal', 'g_brand_jp_boutique'],
+  g_brand_jp_boutique: ['origin_usa', 'origin_japan', 'origin_uk_eu', 'g_brand_fender', 'g_brand_gibson', 'g_brand_prs', 'g_brand_ibanez', 'g_brand_yamaha', 'g_brand_martin_taylor', 'g_brand_gretsch_rick', 'g_brand_boutique_metal'],
   // エフェクター形状・ノブ数の相互矛盾
   e_simple_knobs: ['e_many_knobs'],
   e_many_knobs: ['e_simple_knobs'],
