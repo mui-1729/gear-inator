@@ -6,13 +6,15 @@ import type { Game } from '../hooks/useGame';
 
 export function TeachScreen({ game }: { game: Game }) {
   const {
+    followUp,
+    unresolved,
     aiLoading,
     aiStatus,
     allGears,
     ampSpeech,
     confidence,
     goHome,
-    handleAskAiOneShot,
+    handleAskAi,
     handleRegisterNewGear,
     handleSelectExistingTaught,
     history,
@@ -51,25 +53,53 @@ export function TeachScreen({ game }: { game: Game }) {
           </div>
         ) : (
           <div className="space-y-4">
-            {aiStatus.available && (
-              <button
-                onClick={handleAskAiOneShot}
-                disabled={aiLoading}
-                className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-purple-600/90 to-indigo-600/90 hover:brightness-110 disabled:opacity-60 disabled:cursor-wait border border-purple-400/40 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20 transition active:scale-[0.98] cursor-pointer"
-              >
-                {aiLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    AIが一発推理中…
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 shrink-0" />
-                    戦績に影響しない追加推理（
-                    {aiStatus.provider === 'gemini' ? 'Gemini' : 'Cloudflare Workers AI'}）
-                  </>
-                )}
-              </button>
+            {unresolved ? (
+              <p role="status">
+                シリーズや仕様を特定できませんでした。下のフォームで正確なモデルを教えてください。
+              </p>
+            ) : followUp ? (
+              <div className="space-y-3 text-center">
+                <p className="text-sm text-purple-300">モデルを絞り込む追加質問</p>
+                <p className="font-bold">{followUp}</p>
+                <div className="flex flex-wrap gap-3 justify-center">
+                  {(
+                    [
+                      ['yes', 'はい'],
+                      ['no', 'いいえ'],
+                      ['unknown', 'わからない'],
+                    ] as const
+                  ).map(([answer, label]) => (
+                    <button
+                      key={answer}
+                      className="rounded-xl px-5 py-3 bg-indigo-700 font-bold"
+                      onClick={() => void handleAskAi(answer)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              aiStatus.available && (
+                <button
+                  onClick={() => void handleAskAi()}
+                  disabled={aiLoading}
+                  className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-purple-600/90 to-indigo-600/90 hover:brightness-110 disabled:opacity-60 disabled:cursor-wait border border-purple-400/40 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20 transition active:scale-[0.98] cursor-pointer"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                      AIがモデルを絞り込み中…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4 shrink-0" />
+                      戦績に影響しない追加推理（
+                      {aiStatus.provider === 'gemini' ? 'Gemini' : 'Cloudflare Workers AI'}）
+                    </>
+                  )}
+                </button>
+              )
             )}
             <TeachGearForm
               allItems={allGears}

@@ -40,7 +40,7 @@ const S_TIER_POPULAR_IDS = new Set<string>([
   'martin-d28',
   'gibson-j45',
   'taylor-814ce',
-  'classical-guitar',
+  'yamaha-c40',
   'extra_g_squier_strat',
   'extra_g_epiphone_lp_standard',
   'extra_g_gibson_lp_studio',
@@ -873,8 +873,19 @@ export function evaluateCandidateQuestions(
     : [];
 
   const evaluations: QuestionEvaluation[] = [];
-
+  const sixScrew = history.find(h => h.questionId === 'detail_screws')?.answer;
+  const answered = new Set(history.filter(h => h.answer !== 'unknown').map(h => h.questionId));
+  const previous = QUESTION_MAP[history.at(-1)?.questionId ?? ''];
+  const leader = activeItems.reduce((a,b) => probs[a.id] > probs[b.id] ? a : b);
   for (const question of QUESTIONS) {
+    if (question.id === 'g_pu_humbucker' && answered.has('detail_bridge')) continue;
+    if (sixScrew === 'no' && question.exclusiveGroup === 'guitar_decade_spec' && !relaxExclusive) continue;
+    if (question.id === 'g_nylon' && answered.has('detail_nylon')) continue;
+    if (question.id.startsWith('detail_')) {
+      if (!(question.id in leader.features) || probs[leader.id] < 0.08) continue;
+      if (question.id === 'detail_bridge' && answered.has('g_pu_humbucker')) continue;
+      if (question.id === 'detail_nylon' && askedIds.has('g_nylon')) continue;
+    }
     if (
       !isQuestionEligible(
         question,
@@ -954,9 +965,13 @@ export function evaluateCandidateQuestions(
     const easeWeight = Math.sqrt(question.ease ?? 1.0);
     const unknownFactor = 1 - Math.min(0.65, (options?.unknownRates?.[question.id] ?? 0) * 0.75);
 
+    // Avoid runs of brand/era guesses and prefer observable traits to genre associations.
+    const repeatWeight = question.exclusiveGroup && question.exclusiveGroup === previous?.exclusiveGroup ? 0.55 : 1;
+    const genreWeight = question.id.startsWith('used_by_') ? 0.65 : 1;
+    const detailWeight = question.id === 'detail_screws' ? 1.9 : question.id.startsWith('detail_') ? 1.45 : 1;
     evaluations.push({
       question,
-      informationGain: baseIG * earlyWeight * easeWeight * unknownFactor,
+      informationGain: baseIG * earlyWeight * easeWeight * unknownFactor * repeatWeight * genreWeight * detailWeight,
       expectedYesProb: normPYes,
     });
   }

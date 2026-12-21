@@ -86,7 +86,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_tokai_love_rock',
-    name: 'Tokai Love Rock (LS Series)',
+    name: "Tokai Love Rock LS-80",
     brand: 'Tokai',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -116,8 +116,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fujigen_neo_classic',
-    name: 'Fujigen (FGN) Neo Classic',
-    brand: 'Fujigen (FGN)',
+    name: "FGN Neo Classic NST100RAL",
+    brand: "FGN",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（国産トラディショナル）',
@@ -126,11 +126,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#C73828',
     accentHex: '#F3EAD8',
     visualType: 'strat',
-    description:
-      'かつてフェンダージャパンやアイバニーズ高級機のOEM製造で世界を席巻した長野県松本市の名門・フジゲンが自社ブランドで放つ王道シリーズ。最大の武器は全フレットをわずかに円弧状に打つ特許技術「サークル・フレッティング・システム（C.F.S.）」で、和音の澄み切ったピッチ感と驚異のコスパを誇る。',
-    famousUsers: ['日本のスタジオミュージシャン・実戦派バンドマン多数', '海外のプログレ／ブルースギタリスト'],
-    trivia:
-      'C.F.S.はすべての弦とフレットが正確に直角で交わるように設計されており、ローコードからハイポジションまで濁りのない響きを実現。10万円台前半で国産ハンドメイド級の精度が味わえる「知る人ぞ知る最強実戦機」。',
+    description: "Neo ClassicのSTタイプ。アルダーボディとローズウッド指板にシングルコイル3基を組み合わせたモデル。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -153,8 +151,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_momose_mst',
-    name: 'Momose MST (Modern Vintage ST)',
-    brand: 'Momose (Deviser)',
+    name: "Momose MST1-STD/NJ",
+    brand: "Momose",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（国産ハンドメイドST）',
@@ -188,8 +186,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_bacchus_handmade',
-    name: 'Bacchus Global / Handmade (T-Master / G-Studio)',
-    brand: 'Bacchus (Deviser)',
+    name: "Bacchus T-MASTER",
+    brand: "Bacchus",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（国産〜高コスパ定番）',
@@ -198,12 +196,11 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#3B6E8C',
     accentHex: '#EFE6D5',
     visualType: 'tele',
-    description:
-      'ディバイザー社が展開し、入門者向けUniverse／中堅Globalから長野飛鳥工場のHandmade Seriesまで圧倒的コスパと信頼性で日本のギターキッズを支え続ける名門ブランド。ローステッドメイプル採用の定番Tスタイル／Sスタイルやオイルフィニッシュ機は、価格帯を破壊する完成度を誇る。',
-    famousUsers: ['日本の学生バンド・セッションギタリスト・プロ現場のサブ＆メイン機多数'],
-    trivia:
-      'ディバイザーは自社フィリピン工場に日本の飛鳥工場の職人を常駐させて技術指導を行い、Global Seriesでも驚異のフレッティング精度を実現。近年はローステッドメイプルを数万円台から導入し大ヒットした。',
+    description: "BacchusのTスタイル。フロントにP-90タイプ、リアにテレタイプのシングルコイルを配置する。",
+    famousUsers: [],
+    trivia: "",
     features: {
+      g_pu_p90: 1,
       is_guitar: 1,
       origin_japan: 1,
       is_budget_friendly: 1,
@@ -215,7 +212,7 @@ export const EXTRA_GUITARS: GearItem[] = [
       g_single_cut: 0.7,
       g_double_cut: 0.5,
       g_pu_single: 0.9,
-      g_pu_humbucker: 0.6,
+      g_pu_humbucker: 0,
       g_bolt_on: 1,
       g_tele_twang: 0.6,
     },
@@ -254,8 +251,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_burny_mg145s',
-    name: 'Burny MG-145S (hide Signature Mockingbird)',
-    brand: 'Burny / Fernandes',
+    name: "Burny MG-145S (hide Signature Mockingbird)",
+    brand: "Burny",
     category: 'guitar',
     subCategory: 'electric_radical',
     subCategoryLabel: 'エレキ（シグネチャー／変形）',
@@ -287,7 +284,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_esp_snapper',
-    name: 'ESP Snapper',
+    name: "ESP SNAPPER-AL",
     brand: 'ESP',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -323,7 +320,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_esp_m2',
-    name: 'ESP M-II',
+    name: "ESP M-II CTM",
     brand: 'ESP',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -356,7 +353,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_caparison_horus',
-    name: 'Caparison Horus',
+    name: "Caparison Horus HGS",
     brand: 'Caparison',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -390,8 +387,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_zemaitis_metal_front',
-    name: 'Zemaitis Metal Front (Greco Zemaitis)',
-    brand: 'Zemaitis / Greco',
+    name: "Zemaitis A24MF",
+    brand: "Zemaitis",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（彫金メタルフロント）',
@@ -426,8 +423,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   // =========================================================================
   {
     id: 'extra_g_brian_may_red_special',
-    name: 'Brian May Red Special (BMG Special)',
-    brand: 'Brian May Guitars',
+    name: "Brian May Guitars BMG Special",
+    brand: "Brian May Guitars",
     category: 'guitar',
     subCategory: 'electric_hollow',
     subCategoryLabel: 'エレキ（シグネチャー／チェンバー）',
@@ -461,7 +458,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_evh_frankenstrat',
-    name: 'EVH Frankenstrat (Frankenstein)',
+    name: "EVH Striped Series Frankie",
     brand: 'EVH',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -497,7 +494,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_evh_wolfgang',
-    name: 'EVH Wolfgang',
+    name: "EVH Wolfgang USA",
     brand: 'EVH',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -566,7 +563,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_gibson_es330',
-    name: 'Gibson ES-330',
+    name: "Gibson ES-330TD",
     brand: 'Gibson',
     category: 'guitar',
     subCategory: 'electric_hollow',
@@ -634,7 +631,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_tele_custom_72',
-    name: "Fender Telecaster Custom ('72 SH)",
+    name: "Fender Classic Series '72 Telecaster Custom",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -670,7 +667,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_starcaster',
-    name: 'Fender Starcaster',
+    name: "Fender Modern Player Starcaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_hollow',
@@ -704,7 +701,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_coronado',
-    name: 'Fender Coronado',
+    name: "Fender Coronado II",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_hollow',
@@ -738,7 +735,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_esquire',
-    name: 'Fender Esquire',
+    name: "Fender Classic Series '50s Esquire",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -913,7 +910,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_musicman_cutlass',
-    name: 'Ernie Ball Music Man Cutlass',
+    name: "Ernie Ball Music Man Cutlass RS SSS",
     brand: 'Music Man',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -948,7 +945,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_musicman_albert_lee',
-    name: 'Ernie Ball Music Man Albert Lee',
+    name: "Ernie Ball Music Man Albert Lee SSS",
     brand: 'Music Man',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -984,7 +981,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_kiesel_vader',
-    name: 'Kiesel Vader',
+    name: "Kiesel Vader V6",
     brand: 'Kiesel (Carvin)',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1019,7 +1016,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_mayones_regius',
-    name: 'Mayones Regius',
+    name: "Mayones Regius 6",
     brand: 'Mayones',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1053,7 +1050,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_abasi_larada',
-    name: 'Abasi Concepts Larada (8弦・マルチスケール)',
+    name: "Abasi Concepts Larada 8 Master Series",
     brand: 'Abasi Concepts',
     category: 'guitar',
     subCategory: 'extended_special',
@@ -1090,7 +1087,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_parker_fly',
-    name: 'Parker Fly',
+    name: "Parker Fly Deluxe",
     brand: 'Parker',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1123,7 +1120,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_vigier_excalibur',
-    name: 'Vigier Excalibur',
+    name: "Vigier Excalibur Original",
     brand: 'Vigier',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1192,21 +1189,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_reverend_charger',
-    name: 'Reverend Charger / Jetstream',
+    name: "Reverend Charger HB",
     brand: 'Reverend',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（モダン・ブティック個性派）',
-    era: '2000年代〜（ブランドは1997年デトロイト発）',
+    era: "Charger",
     priceRange: '約14万〜22万円',
     colorHex: '#D4622A',
     accentHex: '#F3EAD5',
     visualType: 'offset',
-    description:
-      'デトロイト発の鬼才ジョー・ネイラーが手掛ける、レトロ未来的なオフセット＆コリーナボディが魅力の新定番ブティック機。最大の武器は全モデル標準搭載のパッシブ回路「ベース・コンター」ノブで、ツマミを絞るだけでハムバッカーの極太サウンドをシングルコイルのような鋭い歯切れへシームレスに変化させられる。',
-    famousUsers: ['Billy Corgan（Smashing Pumpkins）', 'Greg Koch', 'Reeves Gabrels', 'Rick Vito', 'Ken Haas'],
-    trivia:
-      '通常のトーン（高域カット）とは真逆の「低域を削るパッシブEQ（ベース・コンター）」を搭載したことで、歪ませた時の低音ボワつき解消からファンクカッティングまで1本で完結する実戦派の秘密兵器。',
+    description: "ハムバッカー2基とベースコンターを搭載したCharger。3基のP-90を持つJetstream 390とは異なる。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -1219,8 +1214,8 @@ export const EXTRA_GUITARS: GearItem[] = [
       g_single_cut: 0.4,
       g_offset: 0.9,
       g_pu_humbucker: 0.8,
-      g_pu_p90: 0.9,
-      g_pu_single: 0.7,
+      g_pu_p90: 0,
+      g_pu_single: 0,
       g_tremolo: 0.5,
       g_bolt_on: 1,
       g_special_mechanism: 0.6,
@@ -1334,8 +1329,8 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_airline_59_2p',
-    name: "Airline '59 2P (Res-O-Glass)",
-    brand: 'Airline / Valco / Eastwood',
+    name: "Airline '59 2P (Valco)",
+    brand: "Airline",
     category: 'guitar',
     subCategory: 'electric_radical',
     subCategoryLabel: 'エレキ（ガレージ・ビザール）',
@@ -1368,7 +1363,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_eastwood_sidejack',
-    name: 'Eastwood Sidejack',
+    name: "Eastwood Sidejack DLX",
     brand: 'Eastwood',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -1399,7 +1394,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_dean_ml',
-    name: 'Dean ML',
+    name: "Dean ML 79",
     brand: 'Dean',
     category: 'guitar',
     subCategory: 'electric_radical',
@@ -1431,7 +1426,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_bcrich_warlock',
-    name: 'B.C. Rich Warlock',
+    name: "B.C. Rich Warlock NJ",
     brand: 'B.C. Rich',
     category: 'guitar',
     subCategory: 'electric_radical',
@@ -1690,7 +1685,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_gibson_sj200',
-    name: 'Gibson SJ-200（スーパージャンボ）',
+    name: "Gibson SJ-200 Standard",
     brand: 'Gibson',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1724,7 +1719,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_gibson_l00',
-    name: 'Gibson L-00',
+    name: "Gibson L-00 Standard",
     brand: 'Gibson',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1755,7 +1750,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_taylor_gs_mini',
-    name: 'Taylor GS Mini',
+    name: "Taylor GS Mini Mahogany",
     brand: 'Taylor',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1817,7 +1812,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_ovation_adamas',
-    name: 'Ovation Adamas',
+    name: "Ovation Adamas 1687",
     brand: 'Ovation',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1880,7 +1875,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_kyairi_angel_series',
-    name: 'K.Yairi（ヤイリギター / Angel・RF・YWシリーズ）',
+    name: "K.Yairi RF-65",
     brand: 'K.Yairi',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1890,11 +1885,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#B86A35',
     accentHex: '#3B2316',
     visualType: 'acoustic',
-    description:
-      '岐阜県可児市の工房でわずか30名ほどの熟練職人が1本1本手作業で組み上げ、「永久品質保証」を掲げる日本アコギ界の良心。日本人の体格に吸い付くエンジェルシリーズ（RF/LO）からドレッドノートまで、自然乾燥された木材の温もりある音色と誠実な作りで、国内外のシンガーから絶大な信頼を集める。',
-    famousUsers: ['Paul McCartney（Alvarez Yairi）', 'Bob Weir', '桑田佳祐', 'BEGIN', '桜井和寿', 'YUI'],
-    trivia:
-      '海外では「Alvarez Yairi（アルバレス・ヤイリ）」の名で知られ、ポール・マッカートニーやボブ・ディラン、ジョニー・キャッシュら世界の巨匠たちも絶賛。独特の「ダイレクト・カップルド・ブリッジ」など独自特許も多数持つ。',
+    description: "K.Yairiの小ぶりなRFボディを採用したアコースティックギター。スプルースの表板とマホガニーの側裏板が特徴。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1910,7 +1903,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_morris_s_series',
-    name: 'Morris S Series（モーリス・フィンガーピッキング）',
+    name: "Morris S-92",
     brand: 'Morris',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1920,11 +1913,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#DCBA7E',
     accentHex: '#59331D',
     visualType: 'acoustic',
-    description:
-      '「モーリス持てばスーパースターも夢じゃない」で昭和フォークを席巻した長野県松本市の老舗モーリスが、21世紀に完全刷新して生み出したフィンガーピッキング専用機。シダー／スプルース単板トップにラウンドバック構造とフローレンタイン／ベネチアン・カッタウェイを組み合わせ、国産ソロギター界の絶対標準となった。',
-    famousUsers: ['中川イサト', '打田十紀夫', '岸部眞明（系譜）', '南澤大介', '日本のフィンガーピッカー多数'],
-    trivia:
-      '名ルシアー森中巧氏らが中心となり、それまでの「フォークのモーリス」から「世界水準のフィンガースタイル・モーリス」へと劇的進化を遂げた傑作シリーズ。ナット幅44mmの絶妙な指板設計も定評がある。',
+    description: "フィンガースタイルを想定したMorrisのS-92。カッタウェイのあるボディを採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1939,7 +1930,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_maton_ebg808',
-    name: 'Maton EBG808 (Tommy Emmanuel)',
+    name: "Maton EBG808TE",
     brand: 'Maton',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -2032,7 +2023,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   // ==========================================
   {
     id: 'extra_g_squier_strat',
-    name: 'Squier Stratocaster (Affinity / Classic Vibe)',
+    name: "Squier Affinity Stratocaster SSS",
     brand: 'Squier',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -2042,11 +2033,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#38bdf8',
     accentHex: '#f8fafc',
     visualType: 'strat',
-    description:
-      'Fender直系ブランドSquierによる、世界中のギタリストの「最初の1本」として最も愛されるストラトキャスター。本家譲りの弾きやすいボディシェイプと軽快なシングルコイル・サウンドを手頃な価格で実現する。',
-    famousUsers: ['世界中のギター初心者・軽音部', 'J Mascis（Squier愛用）', 'Jack Pearson'],
-    trivia:
-      '実はSquierは1982年に日本のフジゲン工場で「JVシリアル」として誕生した歴史を持つ。現行のClassic Vibeシリーズはプロがサブ機やレコーディングに投入するほどコスパがバグっている名機。',
+    description: "SquierのAffinity Stratocaster。シングルコイルを3基搭載したSSS仕様。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.8,
@@ -2068,7 +2057,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_epiphone_lp_standard',
-    name: 'Epiphone Les Paul Standard',
+    name: "Epiphone Les Paul Standard '50s",
     brand: 'Epiphone',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -2134,7 +2123,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_epiphone_dot_es335',
-    name: 'Epiphone ES-335 (Dot)',
+    name: "Epiphone Dot ES-335",
     brand: 'Epiphone',
     category: 'guitar',
     subCategory: 'electric_hollow',
@@ -2201,21 +2190,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   // ==========================================
   {
     id: 'extra_g_fender_tele_50s',
-    name: "Fender '50s Telecaster (Blackguard / Maple)",
+    name: "Fender American Vintage II 1951 Telecaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（50sヴィンテージ仕様）',
-    era: '1950年〜1958年仕様（リイシュー現行）',
+    era: "American Vintage II（2022年〜）",
     priceRange: '約14万〜38万円（カスタムショップは60万円〜）',
     colorHex: '#e6b85c',
     accentHex: '#18181b',
     visualType: 'tele',
-    description:
-      'バタースコッチブロンドに黒いベークライト・ピックガード、1ピースのメイプル指板＆太めUシェイプネック、アッシュボディを備えたエレキギターの原点。鋭く乾いたバキッとしたトゥワングと立ち上がりの速さは、ロックンロールとカントリーの永遠の基準である。',
-    famousUsers: ['Keith Richards（Micawber）', 'Roy Buchanan', 'Danny Gatton', 'Jimmy Page（初期）', 'Jim Campilongo'],
-    trivia:
-      '1950〜54年頃の黒いピックガード期は通称「ブラックガード」と呼ばれ、ヴィンテージ市場で最も神格化されている。52年型に代表されるブラス製3連サドルが独特の太い倍音を生む。',
+    description: "1951年型の仕様を再現した米国製リイシューモデル。バタースコッチブロンドに黒いベークライト・ピックガード、1ピースのメイプル指板＆太めUシェイプネック、アッシュボディを備えたエレキギターの原点。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -2238,21 +2225,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_tele_60s',
-    name: "Fender '60s Telecaster (Rosewood)",
+    name: "Fender American Vintage II 1963 Telecaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（60sヴィンテージ仕様）',
-    era: '1959年〜1969年仕様（リイシュー現行）',
+    era: "American Vintage II（2022年〜）",
     priceRange: '約14万〜38万円（カスタムショップは60万円〜）',
     colorHex: '#b45309',
     accentHex: '#f5f5f4',
     visualType: 'tele',
-    description:
-      'アルダーボディ＋スラブ／ラウンド貼りのローズウッド指板、スリムなCシェイプネック、白いピックガード（またはカスタムバインディング）を採用した60年代仕様テレキャスター。50sより中域が甘く粘りがあり、ロック・ソウル・邦ロック・オルタナまで幅広く溶け込む。',
-    famousUsers: ['George Harrison', 'Mike Bloomfield', 'Steve Cropper', 'Graham Coxon', '向井秀徳'],
-    trivia:
-      '1959年夏からテレキャスターにもローズウッド指板が採用され、さらにボディ外周に白いバインディングを巻いた「Custom Telecaster（62カスタム等）」が登場し、華やかで大人びたルックスが人気を博した。',
+    description: "1963年型の仕様を再現した米国製リイシューモデル。アルダーボディ＋スラブ／ラウンド貼りのローズウッド指板、スリムなCシェイプネック、白いピックガード（またはカスタムバインディング）を採用した60年代仕様テレキャスター。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -2276,21 +2261,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_strat_50s',
-    name: "Fender '50s Stratocaster (Maple)",
+    name: "Fender American Vintage II 1957 Stratocaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（50sヴィンテージ仕様）',
-    era: '1954年〜1958年仕様（リイシュー現行）',
+    era: "American Vintage II（2022年〜）",
     priceRange: '約14万〜40万円（カスタムショップは65万円〜）',
     colorHex: '#d97706',
     accentHex: '#f5f5f4',
     visualType: 'strat',
-    description:
-      '1ピース・メイプル指板、太めのソフトV／50s Cネック、1プライ白ピックガードを備えた初期50年代ストラトキャスター。パーカッシブでカラッと抜けるアタックと芯の強い鈴鳴りトーンは、エリック・クラプトンのブラッキーやバディ・ホリーの時代から色褪せない。',
-    famousUsers: ['Eric Clapton（Blackie / Brownie）', 'Buddy Holly', 'Hank Marvin', 'Mark Knopfler（初期）', 'David Gilmour'],
-    trivia:
-      '1956年頃からボディ材がアッシュからアルダーへ切り替わり、さらに57年頃には握り込みやすい「ソフトVシェイプ」ネックが採用された。当時の2トーン・サンバーストは赤色色素を含まないのが特徴だ。',
+    description: "1957年型の仕様を再現した米国製リイシューモデル。1ピース・メイプル指板、太めのソフトV／50s Cネック、1プライ白ピックガードを備えた初期50年代ストラトキャスター。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -2312,21 +2295,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_strat_60s',
-    name: "Fender '60s Stratocaster (Rosewood / Pre-CBS)",
+    name: "Fender American Vintage II 1961 Stratocaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（60sヴィンテージ仕様）',
-    era: '1959年〜1965年仕様（リイシュー現行）',
+    era: "American Vintage II（2022年〜）",
     priceRange: '約14万〜42万円（カスタムショップは65万円〜）',
     colorHex: '#38bdf8',
     accentHex: '#f5f5f4',
     visualType: 'strat',
-    description:
-      'スラブ／ラウンド貼りのローズウッド指板、3プライ・ミントグリーンピックガード、スリムなCネックを備えた黄金期Pre-CBSの60sストラト。50sの硬質な抜けに艶やかな色気と粘りのある中音域が加わり、ブルースからファンク、ロックまで史上最も愛されるトーンを生む。',
-    famousUsers: ['Stevie Ray Vaughan', 'John Frusciante', 'Rory Gallagher', 'Jimi Hendrix（60s前半）', 'John Mayer（64 Strat）'],
-    trivia:
-      '1959〜62年中期の厚めのローズウッド（スラブボード）は太く甘い響きで熱狂的ファンが多く、65年のCBS社買収直前までの「Pre-CBS」期はエレキギター史の最高峰ヴィンテージとして扱われる。',
+    description: "1961年型の仕様を再現した米国製リイシューモデル。スラブ／ラウンド貼りのローズウッド指板、3プライ・ミントグリーンピックガード、スリムなCネックを備えた黄金期Pre-CBSの60sストラト。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -2350,21 +2331,19 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_fender_strat_70s',
-    name: "Fender '70s Stratocaster (Large Headstock)",
+    name: "Fender American Vintage II 1973 Stratocaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（70sラージヘッド仕様）',
-    era: '1966年〜1979年仕様（CBS期リイシュー）',
+    era: "American Vintage II（2022年〜）",
     priceRange: '約13万〜35万円（70sヴィンテージも高騰）',
     colorHex: '#f5f0e1',
     accentHex: '#18181b',
     visualType: 'strat',
-    description:
-      '一目で分かる巨大な「ラージヘッド」、ヘッド側に突き出た弾丸型のブレット・トラスロッドナット、3点止めマイクロティルト・ネックジョイントが象徴のCBS期70sストラト。硬質でワイドレンジな鳴りと圧倒的なルックスで、ハードロック〜ファンクのレジェンドに愛された。',
-    famousUsers: ['Ritchie Blackmore', 'Yngwie Malmsteen', 'Jimi Hendrix（68〜69年型）', 'Uli Jon Roth', 'Char（70s期）'],
-    trivia:
-      'ラージヘッド化された本当の理由は「ステージで遠くから見てもFenderのロゴが大きく目立つように」というマーケティング戦略だった。また3点止めジョイントは本来、シムを挟まずにネック角を微調整するための画期的機構だった。',
+    description: "1973年型の仕様を再現した米国製リイシューモデル。一目で分かる巨大な「ラージヘッド」、ヘッド側に突き出た弾丸型のブレット・トラスロッドナット、3点止めマイクロティルト・ネックジョイントが象徴のCBS期70sストラト。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -2465,7 +2444,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_yamaha_pacifica_pro',
-    name: 'Yamaha Pacifica Standard Plus / Professional',
+    name: "Yamaha Pacifica Professional PACP12M",
     brand: 'Yamaha',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -2475,11 +2454,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#dc2626',
     accentHex: '#f8fafc',
     visualType: 'strat',
-    description:
-      '2024年に約30年ぶりの大刷新を遂げた新世代フラッグシップPacifica。音響解析による独自チェンバー加工「アコースティック・デザイン」、Rupert Neve Designsと共同開発した専用Reflectoneピックアップ、Gotoh製ハードウェア＆ステンレスフレットを備えた純ハイエンド・モダン機。',
-    famousUsers: ['国内外のトップセッションプレイヤー・プロギタリスト', 'Chris Buck（試奏高評価）'],
-    trivia:
-      '従来のPacificaの「入門〜中堅の高コスパ機」というイメージを一新すべく、日本・米国・英国のR&DチームとRupert Neve Designsがタッグを組んで開発。日本製ProfessionalはI.R.A.木材処理まで施されている。',
+    description: "プロフェッショナルグレードのパシフィカ。メイプル指板とReflectoneピックアップのHSS構成を採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -2649,7 +2626,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_ibanez_rg_prestige',
-    name: 'Ibanez RG Prestige / j.custom (HH)',
+    name: "Ibanez RG652AHM Prestige",
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -2659,12 +2636,11 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#111827',
     accentHex: '#eab308',
     visualType: 'superstrat',
-    description:
-      '長野県松本市のフジゲン工場が誇る世界最高峰の精度で組み上げられるIbanez RGの上位フラッグシップ群。極薄Super Wizard HPネック、球面仕上げのフレットエッジ、DiMarzio製HHハムバッカー、Lo-Pro Edgeトレモロ（j.customはツリー・オブ・ライフ指板）を備えた究極の速弾き兵器。',
-    famousUsers: ['世界中のプログレメタル／シュレッド系プロギタリスト', '国内外のスタジオ＆ライブ職人'],
-    trivia:
-      '最高峰j.customラインの「フレットエッジ・トリートメント」は熟練職人が1本ずつ手作業で丸め込んでおり、握った瞬間に「もう他のネックに戻れない」と絶賛される異次元の滑らかさを誇る。',
+    description: "PrestigeラインのRG652AHM。アッシュボディ、メイプル指板、2基のハムバッカーとEdgeトレモロが特徴。",
+    famousUsers: [],
+    trivia: "",
     features: {
+      g_maple_fingerboard: 1,
       is_guitar: 1,
       origin_japan: 1,
       is_modern_2000s: 0.9,
@@ -2682,13 +2658,13 @@ export const EXTRA_GUITARS: GearItem[] = [
       g_floyd_24f: 1,
       g_tremolo: 1,
       g_bolt_on: 1,
-      g_rosewood_fingerboard: 1,
+      g_rosewood_fingerboard: 0,
       g_ornate_luxury: 0.85,
     },
   },
   {
     id: 'extra_g_ibanez_gio',
-    name: 'Ibanez GIO (GRX / GRG)',
+    name: "Ibanez GRG170DX",
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -2698,11 +2674,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#2563eb',
     accentHex: '#18181b',
     visualType: 'superstrat',
-    description:
-      '「Rockしたい初心者の最初の1本」として世界中で売れ続けるIbanezのエントリーライン。RG譲りの薄めで弾きやすいネックとシャープなダブルカッタウェイ、HSH／SSH配列のパワーあるサウンドで、ロック・メタル入門者や軽音部の定番として絶大な支持を得る。',
-    famousUsers: ['世界中のギター初心者・軽音部', 'HR/HM入門ギタリスト'],
-    trivia:
-      'GIOシリーズは「GRX（ストラト系22F・シンクロトレモロ）」と「GRG（より攻撃的な24F・シャークトゥースインレイ系）」の2大ラインが展開され、2万円台とは思えない鮮やかなキルテッドメイプル風グラフィック仕様も大人気。',
+    description: "GIOのGRG170DX。HSH構成と24フレット、シャークトゥースインレイを組み合わせたモデル。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 0.8,
@@ -2725,7 +2699,7 @@ export const EXTRA_GUITARS: GearItem[] = [
   },
   {
     id: 'extra_g_squier_tele',
-    name: 'Squier Telecaster (Classic Vibe / Affinity)',
+    name: "Squier Classic Vibe '50s Telecaster",
     brand: 'Squier',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -2735,11 +2709,9 @@ export const EXTRA_GUITARS: GearItem[] = [
     colorHex: '#f5c451',
     accentHex: '#18181b',
     visualType: 'tele',
-    description:
-      'Fender直系ブランドSquierによる、最も手が届きやすい王道テレキャスター。バタースコッチブロンドやサンバーストの愛らしいルックス、本家譲りのチャキッとしたトゥワングサウンドと頑丈さで、日本の軽音部・邦ロック入門者の「最初の1本」として絶大な人気を誇る。',
-    famousUsers: ['世界中の初心者・軽音部', 'インディー／邦ロックのサブ＆ライブ機'],
-    trivia:
-      'Classic Vibe \'50s Telecasterはアルニコ・シングルコイルにパインボディを採用し、「価格が数倍上の本家Fenderとブラインドで聞き分けられない」と海外レビューサイトでも伝説的な高評価を獲得している。',
+    description: "50年代のテレキャスターをモチーフにしたClassic Vibe。メイプル指板と2基のシングルコイルを採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.8,

@@ -1022,7 +1022,7 @@ export const JAPAN_EFFECTORS: GearItem[] = [
   },
   {
     id: 'jp_e_ftt_flight_time',
-    name: 'Free The Tone Flight Time',
+    name: "Free The Tone Flight Time FT-2Y",
     brand: 'Free The Tone',
     category: 'effector',
     subCategory: 'delay',

@@ -3,7 +3,8 @@ import type { GearItem } from '../types';
 export function formatGearDisplayName(gear: Pick<GearItem, 'brand' | 'name'>): string {
   const b = gear.brand.trim();
   const n = gear.name.trim();
-  if (!b || n.toLowerCase().startsWith(b.toLowerCase())) {
+  const maker = b.split(' (')[0].toLowerCase();
+  if (!b || n.toLowerCase().includes(maker) || b.toLowerCase().startsWith(n.split(' ')[0].toLowerCase() + ' ')) {
     return n;
   }
   return `${b} ${n}`;

@@ -1,3 +1,4 @@
+import { needsModelDetail } from '../src/engine/modelName.ts';
 /**
  * 全収録機種に対するベイズ推論エンジンの自動シミュレーション検証スクリプト
  * 1) 全てのギター・エフェクターが「理想回答」で正しく的中するか（1回目 / 3回目以内）
@@ -32,6 +33,7 @@ const invalidKeys: string[] = [];
 const duplicateIds: string[] = [];
 
 for (const item of BUILTIN_GEARS) {
+  if (needsModelDetail(item.brand, item.name)) throw new Error('Ambiguous model: '+item.name);
   if (seenIds.has(item.id)) duplicateIds.push(item.id);
   seenIds.add(item.id);
   for (const key of Object.keys(item.features)) {

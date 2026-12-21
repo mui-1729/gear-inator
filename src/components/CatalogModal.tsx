@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, CheckCircle2, ExternalLink, Search, Sparkles, Trash2, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  ExternalLink,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { GearCategory, GearItem, GearSubCategory } from '../types';
 import { GearVisual } from './GearVisual';
 import { GearPhotoShowcase } from './GearPhotoShowcase';
@@ -103,8 +112,7 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
         .map((i) => i.subCategory),
     );
     return ORDERED_SUBCATEGORIES.filter(
-      (sc) =>
-        (categoryFilter === 'all' || sc.category === categoryFilter) && present.has(sc.key),
+      (sc) => (categoryFilter === 'all' || sc.category === categoryFilter) && present.has(sc.key),
     );
   }, [items, categoryFilter]);
 
@@ -291,10 +299,12 @@ export const CatalogModal: React.FC<CatalogModalProps> = ({
                       </div>
                     </div>
                   )}
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
-                    <span className="font-bold text-amber-400 mr-1.5">💡 トリビア:</span>
-                    {selectedGear.trivia}
-                  </div>
+                  {selectedGear.trivia && (
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
+                      <span className="font-bold text-amber-400 mr-1.5">💡 トリビア:</span>
+                      {selectedGear.trivia}
+                    </div>
+                  )}
                   {selectedGear.isCustom && onDeleteCustom && (
                     <button
                       onClick={() => {

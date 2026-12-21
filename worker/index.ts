@@ -1,3 +1,4 @@
+import { needsModelDetail } from '../src/engine/modelName';
 import { handleGearPhoto } from './gearPhoto';
 
 export interface Env {
@@ -77,13 +78,7 @@ const WORKERS_AI_MODELS = [
 ] as const;
 
 const VALID_MODES = new Set<GameMode>(['all', 'guitar', 'effector']);
-const VALID_ANSWERS = new Set<AnswerValue>([
-  'yes',
-  'probably_yes',
-  'unknown',
-  'probably_no',
-  'no',
-]);
+const VALID_ANSWERS = new Set<AnswerValue>(['yes', 'probably_yes', 'unknown', 'probably_no', 'no']);
 
 const SUBCATEGORY_LABELS: Record<GearSubCategory, string> = {
   electric_solid: 'ソリッドエレキギター',
@@ -326,10 +321,11 @@ function buildSystemPrompt(): string {
     '   - 例：既に歪み系と確定しているのに空間系やワウの質問をしない。',
     '2. excludedNames に挙げられた機種（既に外れた候補）は絶対に再提案しないこと。',
     '3. topBayesCandidates はローカルベイズ推論の上位参考候補だが、既存DB外の機種の可能性も高く、履歴と矛盾する場合は大胆にDB外の本命を推理すること。',
-    '4. まだ1機種に絞れず turnCount < 22 の場合は action を "ask" にし、ユーザーが「はい／いいえ」で直感的に答えられる鋭い1問を日本語で作ること。',
-    '5. 1機種に絞れた場合、または turnCount >= 22 の場合は必ず action を "guess" にして特定結果を返すこと。',
+    '4. 1機種に絞れない場合は action を "ask" にし、ユーザーが「はい／いいえ」で直感的に答えられる鋭い1問を日本語で作ること。',
+    '5. 型番またはシリーズ・仕様を含む単一モデルを区別できた場合だけ action="guess"。Stratocaster、Les Paul、Tube Screamer等の総称、複数モデルの併記、根拠のない年式の補完は禁止。',
     `6. subCategory は必ず次のいずれかの文字列のみ使用すること: ${allowedSubCategories}`,
     '7. colorHex はその機材の象徴的なカラーを "#RRGGBB" 形式で返すこと。',
+    '9. 質問は外観・スイッチ・端子・搭載PUなど、候補を分ける観察可能な特徴を1つだけ聞くこと。型番やシリーズ名そのものを聞かない。',
     '8. 出力は前置きやMarkdownのコードフェンスを一切付けず、厳格なJSONオブジェクト1個のみを返すこと。',
     '',
     '【"ask" 時の出力JSONスキーマ】',
@@ -353,8 +349,7 @@ function buildUserPrompt(req: AiGuessRequest): string {
       ? req.history.map((h, i) => `Q${i + 1}. ${h.question} -> ${ANSWER_LABELS_JA[h.answer]}`)
       : ['（まだ回答履歴なし）'];
 
-  const excludedText =
-    req.excludedNames.length > 0 ? req.excludedNames.join(' / ') : 'なし';
+  const excludedText = req.excludedNames.length > 0 ? req.excludedNames.join(' / ') : 'なし';
 
   const candidateLines =
     req.topBayesCandidates.length > 0
@@ -363,10 +358,7 @@ function buildUserPrompt(req: AiGuessRequest): string {
         )
       : ['（候補なし）'];
 
-  const turnInstruction =
-    req.turnCount >= 22
-      ? '※ turnCount が 22 以上のため、今回は必ず action="guess" で最も可能性の高い1機種を特定してください。'
-      : '※ まだ絞り込めていない場合は action="ask"、確信を持って特定できた場合は action="guess" を返してください。';
+  const turnInstruction = '名称の大分類しか分からない場合は追加質問をしてください。';
 
   return [
     `対象モード: ${modeLabel}`,
@@ -466,9 +458,6 @@ function validateAiOutput(
   const reasoning = sanitizeText(parsed.reasoning, 260) || undefined;
 
   if (action === 'ask') {
-    if (req.turnCount >= 22) {
-      return null;
-    }
     const question = sanitizeText(parsed.question, 200);
     if (!question || question.length < 4) return null;
     const hint = sanitizeText(parsed.hint, 160) || undefined;
@@ -488,6 +477,36 @@ function validateAiOutput(
     const name = sanitizeText(g.name, 120);
     const brand = sanitizeText(g.brand, 80);
     if (!name || !brand) return null;
+
+    // Two clues (maker + pickup layout) cannot identify a Stratocaster edition.
+    const strat = /stratocaster|ストラト|\bstrat\b/i.test(name);
+    const evidence = req.history
+      .filter((h) => h.answer !== 'unknown')
+      .map((h) => h.question)
+      .join(' ');
+    const edition =
+      /メキシコ|mexico|noiseless|プッシュ|ネック裏|エッジ|製造国|ラージヘッド|ヴィンテージ|ペグ|製造年|日本製|米国製|アメリカ製|USA製|V.Mod/i;
+    if (needsModelDetail(brand, name) || (strat && !edition.test(evidence))) {
+      const prompts: [RegExp, string][] = strat
+        ? [
+            [/Mexico|メキシコ/i, 'ヘッド裏などに「Made in Mexico」の表記がありますか？'],
+            [/プッシュ|トーンノブ/i, 'トーンノブを押し込むと配線が切り替わりますか？'],
+            [/Noiseless/i, 'ピックアップに「Noiseless」の表記がありますか？'],
+            [/エッジ/, '指板の縁が工場出荷時から丸く加工されていますか？'],
+          ]
+        : req.mode === 'guitar' || g.category === 'guitar'
+          ? [
+              [/ヘッド裏|製造国/, 'ヘッド裏に米国製を示す表記がありますか？'],
+              [/ペグ/, 'ペグの背面に弦を固定するダイヤルがありますか？'],
+            ]
+          : [
+              [/モード切替/, '表面にモード切替用の小さなスイッチがありますか？'],
+              [/ノブ.*3/, '表面の回転ノブは3個ですか？'],
+            ];
+      const next = prompts.find(([pattern]) => !req.history.some((h) => pattern.test(h.question)));
+      if (!next) return null;
+      return { action: 'ask', question: next[1], provider, reasoning: '仕様の違いを確認します。' };
+    }
 
     const normalizedExcluded = new Set(req.excludedNames.map(normalizeModelName));
     if (
@@ -540,8 +559,7 @@ function validateAiOutput(
         brand,
         category,
         subCategory,
-        subCategoryLabel:
-          sanitizeText(g.subCategoryLabel, 60) || SUBCATEGORY_LABELS[subCategory],
+        subCategoryLabel: sanitizeText(g.subCategoryLabel, 60) || SUBCATEGORY_LABELS[subCategory],
         era: sanitizeText(g.era, 40) || '不明',
         priceRange: sanitizeText(g.priceRange, 60) || '不明',
         colorHex,

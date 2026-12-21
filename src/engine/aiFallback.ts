@@ -221,7 +221,7 @@ export async function checkAiEngineStatus(): Promise<{ available: boolean; provi
 
 /**
  * オープンワールド AI に次の質問または最終推測をリクエストする（14秒タイムアウト）。
- * 失敗・タイムアウト時は null を返し、ローカル強化ベイズへ無停止フォールバックさせる。
+ * 失敗・タイムアウト時は null を返し、機材の登録フォームを残す。
  */
 export async function requestAiOpenWorldStep(
   req: AiGuessRequest,

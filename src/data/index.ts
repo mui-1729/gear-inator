@@ -1,3 +1,4 @@
+import { expandVariants } from './variants.ts';
 import type { GearItem } from '../types';
 import { GUITARS } from './guitars.ts';
 import { EXTRA_GUITARS } from './guitarsExtra.ts';
@@ -9,7 +10,7 @@ import { JAPAN_EFFECTORS } from './effectorsJapan.ts';
 import { EXPANSION_EFFECTORS } from './effectorsExpansion.ts';
 import { BOUTIQUE_JP_EFFECTORS } from './effectorsBoutiqueJp.ts';
 
-export const BUILTIN_GEARS: GearItem[] = [
+export const BUILTIN_GEARS: GearItem[] = expandVariants([
   ...GUITARS,
   ...EXTRA_GUITARS,
   ...EXPANSION_GUITARS,
@@ -19,7 +20,7 @@ export const BUILTIN_GEARS: GearItem[] = [
   ...JAPAN_EFFECTORS,
   ...EXPANSION_EFFECTORS,
   ...BOUTIQUE_JP_EFFECTORS,
-];
+]);
 
 export {
   GUITARS,

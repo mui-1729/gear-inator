@@ -28,7 +28,8 @@ export function GuessScreen({ game }: { game: Game }) {
           <div>
             <div className="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold flex items-center gap-2 flex-wrap justify-center sm:justify-start">
               <span>
-                ⚡ LOCK-ON #{guessAttempts + 1} • {history.length} 問目で特定
+                ⚡ {currentGuessFromAi ? '追加推理' : '候補 #' + (guessAttempts + 1)} •{' '}
+                {history.length} 問の回答から推定
               </span>
               {currentGuessFromAi && (
                 <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[10px]">
@@ -112,10 +113,12 @@ export function GuessScreen({ game }: { game: Game }) {
                 ))}
               </div>
             )}
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
-              <strong className="text-amber-400 mr-1">💡 ギターテックの豆知識:</strong>
-              {currentGuess.trivia}
-            </div>
+            {currentGuess.trivia && (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 leading-relaxed">
+                <strong className="text-amber-400 mr-1">💡 ギターテックの豆知識:</strong>
+                {currentGuess.trivia}
+              </div>
+            )}
           </div>
         </div>
 
@@ -126,14 +129,14 @@ export function GuessScreen({ game }: { game: Game }) {
             className="py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-zinc-950 font-black text-base flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] cursor-pointer"
           >
             <Check className="w-5 h-5 stroke-[3]" />
-            ズバリ正解！！
+            モデルまで正解！
           </button>
           <button
             onClick={handleGuessWrong}
             className="py-4 px-5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-black text-base flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
           >
             <XCircle className="w-5 h-5" />
-            ちがう！（まだ当てる？）
+            別のモデルです
           </button>
         </div>
       </div>

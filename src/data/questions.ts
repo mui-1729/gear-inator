@@ -1,3 +1,4 @@
+import { DETAIL_QUESTIONS } from './variants.ts';
 import type { Question } from '../types';
 
 /**
@@ -160,7 +161,7 @@ export const QUESTIONS: Question[] = [
   // ==========================================
   {
     id: 'g_electric',
-    text: 'エレキギターですか？（アコースティックやクラシックではなく）',
+    text: 'エレキギターですか？（エレアコ・アコースティック・クラシックは「いいえ」）',
     scope: 'guitar',
     defaultValue: 0,
     priority: 2.2,
@@ -305,7 +306,6 @@ export const QUESTIONS: Question[] = [
     text: 'Fender（フェンダー／Squier含む）系のモデルですか？',
     scope: 'guitar',
     defaultValue: 0,
-    requires: [{ featureId: 'g_electric', expected: 'yes' }],
     priority: 1.4,
     exclusiveGroup: 'guitar_brand',
     ease: 1.38,
@@ -325,7 +325,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'g_sub_brand_squier_epiphone',
-    text: '本家USA上位機ではなく、直系の姉妹ブランドやエントリーライン（Squier / Epiphone / PRS SE / Ibanez GIO 等）のモデルですか？',
+    text: 'ヘッドに Squier、Epiphone、SE、GIO などの姉妹ブランド・入門ラインのロゴがありますか？',
     scope: 'guitar',
     defaultValue: 0,
     requires: [{ featureId: 'g_electric', expected: 'yes' }],
@@ -367,12 +367,12 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'g_taylor_300',
-    text: 'Taylor の300シリーズ（314ce など）ですか？',
+    text: '側面と裏板が赤褐色のサペリ単板で、サテン仕上げになっていますか？',
     scope: 'guitar',
     defaultValue: 0,
     requires: [{ featureId: 'g_brand_martin_taylor', expected: 'yes' }],
     strictness: 'hard',
-    shortLabel: 'Taylor 300シリーズ',
+    shortLabel: 'サペリ単板・サテン仕上げ',
   },
   {
     id: 'g_brand_martin_taylor',
@@ -432,7 +432,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'g_pu_humbucker',
-    text: 'ハムバッカー・ピックアップが基本搭載ですか？',
+    text: 'ハムバッカーが1基以上ありますか？（リアだけがハムのHSSも「はい」）',
     scope: 'guitar',
     defaultValue: 0,
     requires: [{ featureId: 'g_electric', expected: 'yes' }],
@@ -1306,6 +1306,13 @@ export const QUESTIONS: Question[] = [
     strictness: 'hard',
     shortLabel: '2in1デュアルペダル',
   },
+  {
+    id: 'g_thin_soundhole',
+    text: 'エレキのように薄いボディの中央に、アコギのような丸いサウンドホールがありますか？',
+    scope: 'guitar', defaultValue: 0, strictness: 'hard', shortLabel: '薄胴・丸いサウンドホール',
+    requires: [{ featureId: 'g_electric', expected: 'no' }],
+  },
+  ...DETAIL_QUESTIONS,
 ];
 
 export const QUESTION_MAP: Record<string, Question> = Object.fromEntries(

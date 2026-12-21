@@ -1626,7 +1626,7 @@ export const EXPANSION_EFFECTORS: GearItem[] = [
   },
   {
     id: 'exp_e_browne_protein',
-    name: 'Browne Amplification Protein Dual Overdrive',
+    name: "Browne Amplification Protein V3",
     brand: 'Browne Amplification',
     category: 'effector',
     subCategory: 'overdrive',
@@ -1917,7 +1917,7 @@ export const EXPANSION_EFFECTORS: GearItem[] = [
   },
   {
     id: 'exp_e_strymon_dig',
-    name: 'Strymon DIG',
+    name: "Strymon DIG V1",
     brand: 'Strymon',
     category: 'effector',
     subCategory: 'delay',

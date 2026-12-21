@@ -209,7 +209,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-fulltone-ocd',
-    name: 'Fulltone OCD',
+    name: "Fulltone OCD V2",
     brand: 'Fulltone',
     category: 'effector',
     subCategory: 'overdrive',
@@ -313,7 +313,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-paul-cochrane-timmy',
-    name: 'Paul Cochrane Timmy',
+    name: "Paul Cochrane Timmy V2",
     brand: 'Paul Cochrane',
     category: 'effector',
     subCategory: 'overdrive',
@@ -346,7 +346,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-jhs-morning-glory',
-    name: 'JHS Morning Glory',
+    name: "JHS Morning Glory V4",
     brand: 'JHS Pedals',
     category: 'effector',
     subCategory: 'overdrive',
@@ -788,7 +788,7 @@ export const EFFECTORS: GearItem[] = [
   // ==========================================
   {
     id: 'eff-ehx-big-muff',
-    name: 'Electro-Harmonix Big Muff Pi',
+    name: "Electro-Harmonix Big Muff Pi NYC (EH3003)",
     brand: 'Electro-Harmonix',
     category: 'effector',
     subCategory: 'fuzz',
@@ -821,8 +821,8 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-dallas-fuzz-face',
-    name: 'Dallas-Arbiter Fuzz Face',
-    brand: 'Dallas-Arbiter / Jim Dunlop',
+    name: "Dallas-Arbiter Fuzz Face (NKT275)",
+    brand: "Dallas-Arbiter",
     category: 'effector',
     subCategory: 'fuzz',
     subCategoryLabel: 'ファズ',
@@ -949,8 +949,8 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-univox-super-fuzz',
-    name: 'Univox Super-Fuzz',
-    brand: 'Univox / Shin-ei',
+    name: "Univox Super-Fuzz",
+    brand: "Univox",
     category: 'effector',
     subCategory: 'fuzz',
     subCategoryLabel: 'ファズ',
@@ -984,7 +984,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-way-huge-swollen-pickle',
-    name: 'Way Huge Swollen Pickle',
+    name: "Way Huge Swollen Pickle MkII WHE401",
     brand: 'Way Huge',
     category: 'effector',
     subCategory: 'fuzz',
@@ -1387,7 +1387,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-strymon-el-capistan',
-    name: 'Strymon El Capistan',
+    name: "Strymon El Capistan V1",
     brand: 'Strymon',
     category: 'effector',
     subCategory: 'delay',
@@ -1424,7 +1424,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-line6-dl4',
-    name: 'Line 6 DL4',
+    name: "Line 6 DL4 MkI",
     brand: 'Line 6',
     category: 'effector',
     subCategory: 'delay',
@@ -1603,7 +1603,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-strymon-bluesky',
-    name: 'Strymon BlueSky',
+    name: "Strymon blueSky V1",
     brand: 'Strymon',
     category: 'effector',
     subCategory: 'reverb',
@@ -1640,7 +1640,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-ehx-holy-grail',
-    name: 'Electro-Harmonix Holy Grail',
+    name: "Electro-Harmonix Holy Grail (Big Box)",
     brand: 'Electro-Harmonix',
     category: 'effector',
     subCategory: 'reverb',
@@ -1772,7 +1772,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-eqd-afterneath',
-    name: 'EarthQuaker Devices Afterneath',
+    name: "EarthQuaker Devices Afterneath V3",
     brand: 'EarthQuaker Devices',
     category: 'effector',
     subCategory: 'reverb',
@@ -1875,7 +1875,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-mxr-phase90',
-    name: 'MXR Phase 90',
+    name: "MXR Phase 90 M101",
     brand: 'MXR',
     category: 'effector',
     subCategory: 'modulation',
@@ -2283,7 +2283,7 @@ export const EFFECTORS: GearItem[] = [
   // ==========================================
   {
     id: 'eff-digitech-whammy',
-    name: 'DigiTech Whammy',
+    name: "DigiTech Whammy 5",
     brand: 'DigiTech',
     category: 'effector',
     subCategory: 'pitch_octave',
@@ -2584,7 +2584,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-ernieball-vpjr',
-    name: 'Ernie Ball VP Jr Volume Pedal',
+    name: "Ernie Ball VP Jr 6180",
     brand: 'Ernie Ball',
     category: 'effector',
     subCategory: 'dynamics_utility',
@@ -2713,7 +2713,7 @@ export const EFFECTORS: GearItem[] = [
   // ==========================================
   {
     id: 'eff-line6-helix',
-    name: 'Line 6 Helix',
+    name: "Line 6 Helix Floor",
     brand: 'Line 6',
     category: 'effector',
     subCategory: 'multi_amp_sim',
@@ -2788,7 +2788,7 @@ export const EFFECTORS: GearItem[] = [
   },
   {
     id: 'eff-kemper-profiler',
-    name: 'Kemper Profiler',
+    name: "Kemper Profiler Head",
     brand: 'Kemper',
     category: 'effector',
     subCategory: 'multi_amp_sim',

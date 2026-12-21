@@ -64,7 +64,7 @@ export const BOUTIQUE_JP_GUITARS: GearItem[] = [
   },
   {
     id: 'jpb_g_freedom_hydra',
-    name: 'Freedom Custom Guitar Research Hydra',
+    name: "Freedom Custom Guitar Research Hydra 2-Point",
     brand: 'Freedom Custom Guitar Research',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -153,7 +153,7 @@ export const BOUTIQUE_JP_GUITARS: GearItem[] = [
   },
   {
     id: 'jpb_g_black_smoker_sigma',
-    name: 'Black Smoker SIGMA',
+    name: "Black Smoker SIGMA SSS",
     brand: 'Black Smoker',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -197,7 +197,7 @@ export const BOUTIQUE_JP_GUITARS: GearItem[] = [
   },
   {
     id: 'jpb_g_black_smoker_delta',
-    name: 'Black Smoker DELTA',
+    name: "Black Smoker DELTA SS",
     brand: 'Black Smoker',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -370,7 +370,7 @@ export const BOUTIQUE_JP_GUITARS: GearItem[] = [
   },
   {
     id: 'jpb_g_dragonfly_border',
-    name: 'Dragonfly BORDER (666mm)',
+    name: "Dragonfly BORDER 666",
     brand: 'Dragonfly',
     category: 'guitar',
     subCategory: 'electric_modern',

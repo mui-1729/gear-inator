@@ -18,21 +18,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   // =========================================================================
   {
     id: 'exp_g_fender_strat_hss',
-    name: 'Fender Stratocaster HSS (American Pro II / Player)',
+    name: "Fender American Professional II Stratocaster HSS",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（王道HSSストラト）',
-    era: '1980年代〜（現行Am Pro II / Player II）',
-    priceRange: '約10万〜30万円',
+    era: "2020年〜",
+    priceRange: "販売時期・仕様による",
     colorHex: '#1D4ED8',
     accentHex: '#F3E9D2',
     visualType: 'strat',
-    description:
-      'フロント＆センターにシングルコイル、リアにハムバッカーを搭載した現代ライブシーン最強のオールラウンダー・ストラト。透き通るフロントの鈴鳴りとハーフトーンを保ちつつ、リア一発で厚みのあるロック／ハードロックの歪みまで叩き出せる。American Pro IIではトーンのPush-Pushでリアをコイルタップ可能で、まさに1本で何でもこなせる実戦機。',
-    famousUsers: ['Dave Murray', 'Nick Johnston（影響）', 'Jeff Beck（時期により）', '国内外のスタジオ＆サポートギタリスト'],
-    trivia:
-      '80年代LAスタジオ勢がストラトのリアをハムに改造した「スーパーストラト」ブームを受け、Fender純正が標準化したのが始まり。現在ではエントリーのPlayerからUSA製Pro IIまで、初めての一本としてもプロの現場機としてもSSSと人気を二分する。',
+    description: "リアにハムバッカー、中央とフロントにシングルコイルを配した米国製モデル。トーンのプッシュ・プッシュスイッチでリアをタップできる。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -58,7 +56,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_strat_ultra',
-    name: 'Fender American Ultra Stratocaster (Noiseless)',
+    name: "Fender American Ultra Stratocaster SSS",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -99,7 +97,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_tele_ultra',
-    name: 'Fender American Ultra Telecaster (Noiseless)',
+    name: "Fender American Ultra Telecaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -139,12 +137,12 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_tele_thinline_72',
-    name: "Fender Telecaster Thinline '72 (2 Wide Range Humbuckers)",
+    name: "Fender Classic Series '72 Telecaster Thinline",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_hollow',
     subCategoryLabel: 'エレキ（72年型セミホロウ・2ハム）',
-    era: '1972年〜（Vintera / AVIIリイシュー現行）',
+    era: '1972年仕様の復刻',
     priceRange: '約14万〜36万円',
     colorHex: '#B45309',
     accentHex: '#F3E8D2',
@@ -178,12 +176,12 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_tele_thinline_69',
-    name: "Fender Telecaster Thinline '69 (2 Single Coils)",
+    name: "Fender Classic Series '69 Telecaster Thinline",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_hollow',
     subCategoryLabel: 'エレキ（69年型セミホロウ・2シングル）',
-    era: '1968年〜1971年仕様（MIJ / リイシュー人気）',
+    era: '1969年仕様の復刻',
     priceRange: '約13万〜30万円',
     colorHex: '#A16207',
     accentHex: '#F5EFE6',
@@ -218,18 +216,17 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_player_strat',
-    name: 'Fender Player Stratocaster (Mexico)',
+    name: "Fender Player Stratocaster SSS",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（メキシコ製定番ストラト）',
-    era: '2018年〜（現行Player IIは2024年〜）',
+    era: "2018年〜",
     priceRange: '約9万〜12万円',
     colorHex: '#2563EB',
     accentHex: '#F8FAFC',
     visualType: 'strat',
-    description:
-      '本家Fenderロゴを掲げる中で最も手が届きやすい、エンセナダ（メキシコ）工場製の世界的ベストセラー・ストラト。9.5インチR指板、Modern Cネック、22フレット、2点支持トレモロ、アルニコ5シングルコイルを搭載し、初心者からのステップアップや改造ベース機として圧倒的な支持を誇る。',
+    description: "メキシコ製の初代Player。アルニコ5のシングルコイル3基と2点支持トレモロを搭載。",
     famousUsers: ['世界中のバンドマン・軽音部・中級者定番', 'インディー／邦ロックのライブメイン機'],
     trivia:
       '先代の「Standard Stratocaster (MIM)」では21フレット＆6点支持トレモロ＆セラミックPUだったが、Playerシリーズへの刷新で一気に22フレット・2点支持・アルニコPUへと大進化し、USA製に迫る実戦力を獲得した。',
@@ -246,7 +243,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_electric: 1,
       g_double_cut: 1,
       g_brand_fender: 1,
-      g_sub_brand_squier_epiphone: 0.25,
+      g_sub_brand_squier_epiphone: 0,
       g_pu_single: 1,
       g_pu_3pu: 1,
       g_tremolo: 1,
@@ -257,18 +254,17 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_player_tele',
-    name: 'Fender Player Telecaster (Mexico)',
+    name: "Fender Player Telecaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（メキシコ製定番テレキャス）',
-    era: '2018年〜（現行Player IIは2024年〜）',
+    era: "2018年〜",
     priceRange: '約9万〜12万円',
     colorHex: '#EAB308',
     accentHex: '#18181B',
     visualType: 'tele',
-    description:
-      'メキシコ工場が放つ現代テレキャスターの絶対的スタンダード。アルダーボディにアルニコ5・Player Seriesピックアップ、モダンな6連ベントスチールサドルと22フレット仕様を組み合わせ、カッティングから邦ロックの熱いコードストロークまで即戦力のトーンを10万円前後で提供する。',
+    description: "メキシコ製の初代Player。シングルコイル2基と6連サドルを搭載。",
     famousUsers: ['世界中のライブハウス常連・邦ロックバンドマン', '中級者ステップアップ定番'],
     trivia:
       'バタースコッチブロンドやタイドプールなどポップなカラー展開も大ヒットの理由。サテン仕上げのネック裏は手汗をかいてもベタつきにくく、激しいライブステージでの信頼性は価格帯トップクラス。',
@@ -285,7 +281,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_electric: 1,
       g_single_cut: 1,
       g_brand_fender: 1,
-      g_sub_brand_squier_epiphone: 0.25,
+      g_sub_brand_squier_epiphone: 0,
       g_pu_single: 1,
       g_bolt_on: 1,
       g_tele_twang: 1,
@@ -334,7 +330,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_jaguar_hh',
-    name: 'Fender Kurt Cobain Jaguar / HH Jaguar',
+    name: "Fender Kurt Cobain Jaguar",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -344,11 +340,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#92400E',
     accentHex: '#18181B',
     visualType: 'offset',
-    description:
-      'グランジの神カート・コバーンが愛用した1965年製カスタム・ジャガーを象徴とする2ハムバッカー仕様のジャガー。DiMarzio PAF＆Super Distortionの轟音ハム配列、Tune-O-Maticブリッジ、通常の3Wayトグルスイッチ改造により、ショートスケールの取り回しと重厚なディストーション・パワーを融合したロックアイコン。',
-    famousUsers: ['Kurt Cobain（Nirvana）', 'Johnny Marr（系譜対比）', '90sグランジ／オルタナ勢'],
-    trivia:
-      'カートが中古で購入した時点で既に2ハム＆3Wayスイッチへ改造されていた実機を忠実に再現。さらに下部のコントロールプレートには「3ノブ（2Vol＋1Tone）」という本来のジャガーにはない独特の配置が刻まれている。',
+    description: "カート・コバーンの改造ジャガーをもとにしたシグネチャー。ハムバッカー2基を搭載。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -376,7 +370,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_fender_acoustasonic',
-    name: 'Fender American Acoustasonic Telecaster',
+    name: "Fender American Acoustasonic Telecaster",
     brand: 'Fender',
     category: 'guitar',
     subCategory: 'extended_special',
@@ -392,6 +386,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
     trivia:
       'サウンドホール周りの出っ張り「Stringed Instrument Resonance System (SIRS)」は特許取得の音響ポートで、薄いボディながら生音でも驚くほど豊かな箱鳴りを実現。充電式リチウムバッテリー内蔵でライブの曲間持ち替えゼロを叶える。',
     features: {
+      g_thin_soundhole: 1,
       is_guitar: 1,
       origin_usa: 1,
       is_vintage_classic: 0,
@@ -400,7 +395,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       used_by_shoegaze_indie: 0.5,
       used_by_country_funk: 0.6,
       used_by_jrock_anime: 0.75,
-      g_electric: 0.3,
+      g_electric: 0,
       g_acoustic: 0.85,
       g_hollow: 0.7,
       g_semi_hollow: 0.7,
@@ -415,21 +410,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_squier_jazzmaster',
-    name: "Squier Classic Vibe '60s Jazzmaster / J Mascis JM",
+    name: "Squier Classic Vibe '60s Jazzmaster",
     brand: 'Squier',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（コスパ最強オフセットJM）',
-    era: '2011年〜（J Mascis版は特に伝説）',
+    era: 'Classic Vibe',
     priceRange: '約5.5万〜7.5万円',
     colorHex: '#FEF3C7',
     accentHex: '#B45309',
     visualType: 'offset',
-    description:
-      '「価格が3倍するFender本体にも引けを取らない」と世界中のオルタナ勢を驚愕させたSquierのジャズマスター。特にDinosaur Jr.のJ Mascisシグネチャー版はゴールド・アノダイズドピックガードとP-90ライクな極太シングル、TOMブリッジで異常な人気を誇り、Classic Vibe版と並んでオフセット入門〜ライブ現場の大定番。',
-    famousUsers: ['J Mascis（Dinosaur Jr.）', 'Kevin Shields（系譜）', '世界中のインディー／シューゲイザー／軽音部'],
-    trivia:
-      'J Mascis Jazzmasterは通常モデルよりトレモロユニットがブリッジにわずかに近づけて配置されており、テンション感が増して弦落ちが劇的に改善されているという、プロの実戦的改良がそのまま搭載されている。',
+    description: "60年代のオフセットボディとフローティングトレモロを受け継ぐClassic VibeのJazzmaster。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.8,
@@ -456,21 +449,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_squier_mustang',
-    name: 'Squier Classic Vibe / Bullet Mustang',
+    name: "Squier Bullet Mustang HH",
     brand: 'Squier',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（入門ショートスケール・ムスタング）',
-    era: '2016年〜（Bullet / Sonic / Classic Vibe）',
+    era: "Bullet",
     priceRange: '約2.8万〜6.8万円',
     colorHex: '#DC2626',
     accentHex: '#F5EFE2',
     visualType: 'offset',
-    description:
-      '小柄な手でも抜群に押さえやすい24インチ・ショートスケールと軽量ボディが魅力のSquier製ムスタング。王道のフェイズスイッチ＆ビブラートを備えた本格派Classic Vibeから、2万円台でハードテイル＆2ハム搭載のSonic/Bulletまで展開し、日本の軽音部やグランジ／アニメ好きの最初の一本として大人気。',
-    famousUsers: ['世界中のギター初心者・軽音部', '小柄なロックギタリスト・改造マニア多数'],
-    trivia:
-      'Bullet／Sonic Mustangは安価ながらコンター付きの快適なボディとフラットな指板を持ち、ハムバッカー2基を積んだ「ミニ・ロックマシン」としてプロのサブ機や改造プラットフォームにも愛用されている。',
+    description: "ショートスケール、ハードテイル、ハムバッカー2基のMustang。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.8,
@@ -484,9 +475,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_offset: 1,
       g_brand_fender: 1,
       g_sub_brand_squier_epiphone: 1,
-      g_pu_single: 0.7,
-      g_pu_humbucker: 0.55,
-      g_tremolo: 0.5,
+      g_pu_single: 0,
+      g_pu_humbucker: 1,
+      g_tremolo: 0,
       g_bolt_on: 1,
       g_short_scale: 1,
       g_rosewood_fingerboard: 0.85,
@@ -498,21 +489,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   // =========================================================================
   {
     id: 'exp_g_gibson_lp_traditional',
-    name: 'Gibson Les Paul Traditional / Classic',
+    name: "Gibson Les Paul Traditional",
     brand: 'Gibson',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（王道ソリッド／ホットロックLP）',
-    era: '1990年〜（Classic） / 2008〜2019年（Traditional）',
+    era: "Traditional",
     priceRange: '約28万〜38万円',
     colorHex: '#D97706',
     accentHex: '#7C2D12',
     visualType: 'lespaul',
-    description:
-      'ウエイトリリーフを廃したズッシリ重厚な Traditional と、ゼブラカラーのオープンハムバッカー＆薄めネック＆コイルタップ等で攻撃的に進化した Classic を代表とするGibsonの中核定番。スタンダードの系譜を受け継ぎながら、より無骨なロック志向やクラシックな佇まいで根強いファンを擁する。',
-    famousUsers: ['Slash（系譜・Classic期愛用）', 'Steve Clark', '世界中のハードロック／ブルースギタリスト'],
-    trivia:
-      'Traditionalは2019年に「Standard \'50s」へ実質発展解消され、現在のGibsonラインナップではClassicがそのスリムネック＆9ホール・ウエイトリリーフ＆プッシュプル多機能という独自ポジションで輝く名機となっている。',
+    description: "伝統的なレスポールの構造を踏襲した、ハムバッカー2基のTraditional。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -569,7 +558,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_gibson_lp_tribute',
-    name: 'Gibson Les Paul Tribute / Faded',
+    name: "Gibson Les Paul Tribute",
     brand: 'Gibson',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -579,11 +568,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#A16207',
     accentHex: '#FDE68A',
     visualType: 'lespaul',
-    description:
-      '「本物のUSA製Gibsonレスポールを、塗装やバインディングを簡素化して最も手頃に」というコンセプトで大ヒットした実戦モデル。極薄のサテン・ニトロセルロースラッカーとウエイトリリーフ構造による生鳴りの良さと軽さ、そしてメイプルネックを採用した引き締まったサウンドが魅力で、飾り気のない無骨さがプロにも愛される。',
-    famousUsers: ['国内外のパンク／インディーロック勢', '初めてのUSA製Gibson層'],
-    trivia:
-      'サテン仕上げの塗装は弾き込むほどに肘や手が触れる部分だけが自然とツヤを増し、数年で本物のヴィンテージのような貫禄が育つ。見た目こそ素朴だが心臓部のピックアップは上位機同様のGibson USA製が載っている。',
+    description: "サテン仕上げのレスポール。ここでは金属カバー付きの490R・490Tを搭載した仕様を扱う。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -748,7 +735,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_epiphone_lp_custom',
-    name: 'Epiphone Les Paul Custom (Bocchi / Black Beauty)',
+    name: "Epiphone Les Paul Custom",
     brand: 'Epiphone',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -783,21 +770,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_epiphone_sg_custom',
-    name: 'Epiphone SG Custom / Muse',
+    name: "Epiphone SG Custom",
     brand: 'Epiphone',
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（豪華仕様SG・コイルタップ）',
-    era: '2010年代〜（現行Inspired by Gibson / Muse）',
+    era: "Custom",
     priceRange: '約7万〜10万円',
     colorHex: '#F8FAFC',
     accentHex: '#D9B14A',
     visualType: 'sg',
-    description:
-      'ゴールドパーツ＆エボニー指板＆マルチバインディングでタキシードのようにドレスアップしたSG Customと、メタリックカラー＆コイルタップ＆フェイズスイッチ＆トレブルブリード回路を備えたモダン版SG Muse。軽量で弾きやすいSGの良さはそのままに、より華やかなルックスと多彩な音作りを10万円以下で叶える。',
-    famousUsers: ['世界中のロックバンド・個性派ギター女子・軽音部'],
-    trivia:
-      'SG Museはもともと女性プレイヤーを含む幅広い体格のユーザーに向けて設計され、薄いネックとメタリックパール塗装を採用しつつ、内部配線はPush-Pull満載の超実戦仕様に仕上げられた隠れた名機。',
+    description: "エボニー指板とゴールドパーツが特徴のEpiphone SG Custom。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.85,
@@ -818,7 +803,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_epiphone_wildkat',
-    name: 'Epiphone Wildkat (P-90 / Bigsby Semi-Hollow)',
+    name: 'Epiphone Wildkat (P-90 + Bigsby)',
     brand: 'Epiphone',
     category: 'guitar',
     subCategory: 'electric_hollow',
@@ -972,21 +957,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_esp_eclipse',
-    name: 'ESP Eclipse / E-II EC (レスポール系メタル機)',
+    name: "ESP E-II Eclipse DB",
     brand: 'ESP',
     category: 'guitar',
     subCategory: 'electric_modern',
     subCategoryLabel: 'エレキ（モダンLP・メタル定番）',
-    era: '1990年代〜（E-II / LTD EC-1000含む）',
+    era: 'E-II',
     priceRange: '約18万〜55万円（LTDは10〜18万円）',
     colorHex: '#111827',
     accentHex: '#B91C1C',
     visualType: 'lespaul',
-    description:
-      'レスポール型の威厳あるルックスを極薄ボディ・深いヒールカット・24フレット・EMGやSeymour DuncanのハイゲインPUで完全にメタル／ラウドロック仕様へ昇華したESPの大ヒットシリーズ。バックコンター入りで驚くほど体にフィットし、世界中の現代ヘヴィ系バンドの絶対的ステージウェポンとなっている。',
-    famousUsers: ['Gary Holt', 'Richard Z. Kruspe', 'Bill Kelliher', '邦ラウド／メタル／V系ギタリスト多数'],
-    trivia:
-      'Gibsonより少しスリムでエッジの効いたシングルカッタウェイ形状が特徴。日本国内展開のESP／E-IIだけでなく、兄弟ブランドLTDの「EC-1000」も世界中のライブハウスで最も目にするコスパ最強メタルLPの一つだ。',
+    description: "E-IIのシングルカッタウェイモデル。ダブルバインディングを施したEclipse。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1007,7 +990,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_esp_viper',
-    name: 'ESP Viper / LTD Viper (SG系ヘヴィ機)',
+    name: "ESP LTD Viper-1000",
     brand: 'ESP',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1017,11 +1000,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#3F3F46',
     accentHex: '#F43F5E',
     visualType: 'sg',
-    description:
-      'Gibson SGのシルエットにわずかなオフセットと厚めのマホガニーボディを組み合わせ、24フレット＆ハイパワー・ハムバッカーで現代ヘヴィロック／ハードコア仕様へと魔改造したESPのアイコン。SG特有のヘッド落ちも軽減され、ダウンチューニングでも芯の潰れない獰猛な重低音を叩き出す。',
-    famousUsers: ['Stephen Carpenter（初期）', 'Max Cavalera（系譜）', '国内外のハードコア／ラウドロック勢'],
-    trivia:
-      'よく見ると左右のツノの長さとウエスト位置が非対称にオフセットされており、構えたときの重心が絶妙に安定するよう計算されている。スモーキーで分厚い音像からスラッジ／ストーナー界でも熱烈に支持される。',
+    description: "LTDのViper-1000。左右非対称にずらしたダブルカッタウェイが目印。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1042,7 +1023,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_esp_potbelly',
-    name: 'ESP POTBELLY',
+    name: "ESP POTBELLY-STD",
     brand: 'ESP',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1078,8 +1059,8 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_edwards_lp',
-    name: 'Edwards E-LP Series (ESP系コスパLP)',
-    brand: 'Edwards (ESP)',
+    name: "Edwards E-LP-125SD",
+    brand: "Edwards",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（ESP直系・Duncan標準コスパLP）',
@@ -1111,7 +1092,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_greco_eg',
-    name: 'Greco EG Series (ジャパンヴィンテージLP)',
+    name: "Greco EG-500",
     brand: 'Greco',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -1143,7 +1124,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_tokai_ls_goldtop',
-    name: 'Tokai BreezySound (TE Series)',
+    name: "Tokai Breezysound TE-50",
     brand: 'Tokai',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -1178,8 +1159,8 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_momose_mtl',
-    name: 'Momose MTL (Modern Vintage TL)',
-    brand: 'Momose (Deviser)',
+    name: "Momose MTL1-STD/NJ",
+    brand: "Momose",
     category: 'guitar',
     subCategory: 'electric_solid',
     subCategoryLabel: 'エレキ（国産ハンドメイドTL）',
@@ -1451,7 +1432,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_ibanez_q52',
-    name: 'Ibanez Q (Quest Series / Headless)',
+    name: "Ibanez Q52",
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1461,11 +1442,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#0F766E',
     accentHex: '#18181B',
     visualType: 'headless',
-    description:
-      'Ibanezがゼロから専用開発した新世代ヘッドレス・ギターのスタンダード「Q（Quest）」シリーズ。わずか約2.2kgの超軽量ボディ、独自Mono-Tuneブリッジ＆カスタム弦ロック、10通りの音色を生み出すdyna-MIX10スイッチを搭載。10万円台前半という圧倒的価格でヘッドレス界のゲームチェンジャーとなった。',
-    famousUsers: ['国内外のモダンプログレ／ネオソウル／宅録ギタリスト', '軽量ツアー機を求めるライブ派'],
-    trivia:
-      '一般的なヘッドレス機と違い専用ダブルボール弦が不要で、市販の好きなゲージの弦がそのまま張れるのが大きな魅力。24フレット仕様とステンレスフレットにより、チョーキングやタッピングの滑らかさも驚異的。',
+    description: "Ibanez Q52はヘッドレスの6弦モデル。ハムバッカーを2基搭載し、平行フレットを採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1489,21 +1468,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_ibanez_rg8',
-    name: 'Ibanez RG8 / RGD71ALMS (8弦/マルチスケール)',
+    name: "Ibanez RG8",
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'extended_special',
-    subCategoryLabel: 'エレキ（多弦ジェント／マルチスケール）',
-    era: '2012年〜',
+    subCategoryLabel: 'エレキ（多弦）',
+    era: "RG",
     priceRange: '約6.5万〜16万円',
     colorHex: '#18181B',
     accentHex: '#6366F1',
     visualType: 'superstrat',
-    description:
-      '8弦ギターを世界中のプレイヤーの手に届く価格帯へ普及させたIbanezの重低音マシンRG8と、ファンフレット（マルチスケール）＆Fishman Fluenceを搭載したプロ仕様Axion Label RGD71ALMS。27〜27.2インチのエクストラロングスケールにより、ドロップE等の極低音でも弦がダレず、カミソリのようにタイトなDjentリフを刻み込む。',
-    famousUsers: ['Misha Mansoor（系譜）', 'Meshuggah（系譜）', '現代プログレ／Djent／メタラー多数'],
-    trivia:
-      'RG8は2012年に圧倒的コスパで登場し、世界中の寝室ギタリストがDjentに挑むきっかけを作った立役者。斜めに打たれたマルチスケール（ファンフレット）は、低音弦に張りを、高音弦に柔軟さを同時にもたらす合理的構造だ。',
+    description: "平行フレットと固定ブリッジを備えた8弦モデル。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -1525,7 +1502,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_ibanez_ichika_q',
-    name: 'Ibanez ICHI10 (Ichika Nito Signature / Headless)',
+    name: 'Ibanez ICHI10 (Ichika Nito Signature)',
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1602,7 +1579,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_ibanez_ar',
-    name: 'Ibanez Artist (AR Series)',
+    name: "Ibanez AR420",
     brand: 'Ibanez',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -1713,7 +1690,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_schecter_nick_johnston',
-    name: 'Schecter Nick Johnston Traditional',
+    name: "Schecter Nick Johnston Traditional SSS",
     brand: 'Schecter',
     category: 'guitar',
     subCategory: 'electric_solid',
@@ -1751,7 +1728,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_schecter_bh1',
-    name: 'Schecter BH-1 / SD-2 (HSH 国産定番)',
+    name: "Schecter SD-2-24-AL",
     brand: 'Schecter',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1761,11 +1738,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#0284C7',
     accentHex: '#F3E9D2',
     visualType: 'superstrat',
-    description:
-      '日本国内でSchecterといえばまず真っ先に思い浮かぶ、国産オリジナルHSHコンポーネント機の代名詞。クセのないアッシュ／バスウッドボディに、超強力出力＆ハイキレの自社Super Rock/Monster Toneピックアップ、コイルタップ、ハイカット／ローカット切替スイッチを搭載し、邦ロック・アニソン・フュージョン現場の鉄板機として長年愛される。',
-    famousUsers: ['凛として時雨系譜・邦ロック／アニソン／スタジオサポート職人', '日本の軽音部・専門学校定番'],
-    trivia:
-      'SD-2がフロイドローズ搭載のキルトトップ豪華仕様なのに対し、BH-1はGotoh製シンクロナイズド・トレモロとアッシュボディでより扱いやすく価格も抑えた設計。24フレット仕様とスプリットトーンコントロールで音作りの幅は無限大。',
+    description: "日本製のSD-2。アルダーボディ、24フレット、HSHレイアウトの組み合わせが特徴。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 0.9,
@@ -1790,7 +1765,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_jackson_king_v',
-    name: 'Jackson King V (KV)',
+    name: "Jackson USA Select King V KV2",
     brand: 'Jackson',
     category: 'guitar',
     subCategory: 'electric_radical',
@@ -1823,7 +1798,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_charvel_dk24',
-    name: 'Charvel Pro-Mod DK24 (HSS/HH 24F)',
+    name: "Charvel Pro-Mod DK24 HSS 2PT CM",
     brand: 'Charvel',
     category: 'guitar',
     subCategory: 'electric_modern',
@@ -1833,11 +1808,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#F97316',
     accentHex: '#F3E9D2',
     visualType: 'superstrat',
-    description:
-      '80sシュレッドの祖Charvelが現代のスーパーストラト市場へ放った最強コスパの刺客。従来のフロイドローズ中心から脱却し、Gotoh 510 2点支持トレモロ、グラファイト補強キャラメルメイプルネック、Seymour Duncan製PU（HSS / HH / HSH）、24ジャンボフレット＆コンパウンドラジアスを全部盛りした10万円台最強マシン。',
-    famousUsers: ['Guthrie Govan（Charvel系譜）', 'Angel Vivaldi', '世界中のモダンフュージョン／プログレメタル奏者'],
-    trivia:
-      'スカルプト・シュレッドカットされたネックヒールと、通常のストラトよりわずかに小ぶりなディンキーボディのおかげで抱え心地は異次元。HH仕様のシリーズ／パラレル切替ミニスイッチにより、ファンクのクリーンカッティングまで驚異の精度でこなす。',
+    description: "HSS構成のDK24。ローステッドメイプルネックと2点支持トレモロを採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 0.85,
@@ -1852,7 +1825,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_brand_boutique_metal: 1,
       g_pu_humbucker: 1,
       g_pu_single: 0.65,
-      g_pu_3pu: 0.65,
+      g_pu_3pu: 1,
       g_tremolo: 1,
       g_floyd_24f: 0.75,
       g_bolt_on: 1,
@@ -1867,7 +1840,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
   // =========================================================================
   {
     id: 'exp_g_martin_lx1',
-    name: 'Martin LX1 / LX1E (Little Martin / Ed Sheeran)',
+    name: "Martin LX1E",
     brand: 'Martin',
     category: 'guitar',
     subCategory: 'acoustic',
@@ -1877,11 +1850,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#C29563',
     accentHex: '#3B281E',
     visualType: 'acoustic',
-    description:
-      '超小ぶりなトラベルサイズながら、マーティンらしい温かく張りのある響きを備えた大ベストセラー・ミニアコギ。ボディサイド＆バックに頑丈なHPL（ハイプレッシャー・ラミネート）を採用し環境変化に極めて強く、エド・シーランが世界中でループペダルと共に弾き倒したことで一気に若者世代のアイコンとなった。',
-    famousUsers: ['Ed Sheeran', '世界中の旅人・弾き語り・初心者ギタリスト'],
-    trivia:
-      'LX1は生アコギ版、LX1EはFishmanピックアップ搭載のエレアコ版。サイズこそミニだがサウンドは驚くほど芯が太く、エド・シーランはウェンブリー・スタジアム満員の観客をこの小さなリトルマーティン1本で熱狂させた。',
+    description: "小型のLittle Martinにピックアップとプリアンプを備えたエレアコ仕様。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_usa: 1,
@@ -1896,7 +1867,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_acoustic: 1,
       g_brand_martin_taylor: 1,
       g_short_scale: 1,
-      g_ele_aco: 0.65,
+      g_ele_aco: 1,
     },
   },
   {
@@ -2163,21 +2134,19 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_yamaha_fg5',
-    name: 'Yamaha FG5 / FS5 (Red Label 日本製)',
+    name: "Yamaha FG5",
     brand: 'Yamaha',
     category: 'guitar',
     subCategory: 'acoustic',
     subCategoryLabel: 'アコギ（赤ラベル復刻・純日本製オール単板）',
-    era: '2019年〜',
+    era: "Red Label",
     priceRange: '約17万〜20万円',
     colorHex: '#B98752',
     accentHex: '#7F1D1D',
     visualType: 'acoustic',
-    description:
-      '1966年に日本のフォークブームを爆発させた伝説の「赤ラベル（FG180等）」を、現代の音響技術で蘇らせた純日本製オール単板シリーズ。独自の木材熟成技術A.R.E.を施したシトカスプルース単板トップ＆マホガニー単板サイドバックと新開発スキャロップドブレーシングが生む、低音の迫力と枯れた鳴りは海外レビューでも満点を連発している。',
-    famousUsers: ['国内外のシンガーソングライター・フォーク／ロック愛好家', '往年の赤ラベルファン'],
-    trivia:
-      'サウンドホール内の赤いラベルとVシェイプのクラシカルなヘッドデザイン、そしてエボニー指板・牛骨ナット＆サドルが織りなす渋い貫禄が魅力。FG5はウェスタン（トラッド）サイズ、FS5は抱えやすい小ぶりフォークサイズ。',
+    description: "日本製のRed Label。小ぶりなFS5に対し、FG5はトラッドウェスタン形状を採用。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,
@@ -2190,7 +2159,7 @@ export const EXPANSION_GUITARS: GearItem[] = [
       g_electric: 0,
       g_acoustic: 1,
       g_brand_yamaha: 1,
-      g_dreadnought: 0.75,
+      g_dreadnought: 1,
       g_modern_ergonomic_spec: 0.45,
     },
   },
@@ -2292,8 +2261,8 @@ export const EXPANSION_GUITARS: GearItem[] = [
   },
   {
     id: 'exp_g_headway_hd',
-    name: 'Headway HF / HD (飛鳥工場・国産アコギ名門)',
-    brand: 'Headway (Deviser)',
+    name: "Headway HD-115 ATB",
+    brand: "Headway",
     category: 'guitar',
     subCategory: 'acoustic',
     subCategoryLabel: 'アコギ（飛鳥工場・超精密国産名門）',
@@ -2302,11 +2271,9 @@ export const EXPANSION_GUITARS: GearItem[] = [
     colorHex: '#A66F3E',
     accentHex: '#F5EFE2',
     visualType: 'acoustic',
-    description:
-      '長野県松本市の飛鳥工場で、伝説的ビルダー百瀬恭夫氏の精神と技術を受け継ぐ日本屈指のアコースティック名門ブランド。緻密な「アリ溝ジョイント（ダブテイル）」や「34ブレーシング」が生む、一音一音が透き通るような美しい分離感と驚異の耐久性は、海外ハイエンド勢をも震撼させる職人芸の極致。',
-    famousUsers: ['おさむらいさん（シグネチャー多数）', '押尾コータロー系譜・国内外のソロギター名手'],
-    trivia:
-      'モデル名のHDはドレッドノート、HFは小ぶりなフォークサイズを意味する。近年は日本の桜や楓、柿などの「和材」を用いた華やかなインレイの「Sakura Guitar」シリーズが大人気となり、世界中にコレクターを生んでいる。',
+    description: "Headwayの飛鳥工場で製作されるドレッドノートタイプ。HD-115 ATBはスプルースとローズウッドを組み合わせる。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 1,
       origin_japan: 1,

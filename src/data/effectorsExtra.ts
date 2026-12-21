@@ -705,7 +705,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   },
   {
     id: 'extra_e_jhs_angry_charlie',
-    name: 'JHS Pedals Angry Charlie',
+    name: "JHS Pedals Angry Charlie V3",
     brand: 'JHS Pedals',
     category: 'effector',
     subCategory: 'distortion',
@@ -1931,7 +1931,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   // ==========================================
   {
     id: 'extra_e_walrus_julia',
-    name: 'Walrus Audio Julia',
+    name: "Walrus Audio Julia V2",
     brand: 'Walrus Audio',
     category: 'effector',
     subCategory: 'modulation',
@@ -2212,7 +2212,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   },
   {
     id: 'extra_e_strymon_deco',
-    name: 'Strymon Deco',
+    name: "Strymon Deco V1",
     brand: 'Strymon',
     category: 'effector',
     subCategory: 'modulation',
@@ -2293,7 +2293,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   // ==========================================
   {
     id: 'extra_e_origin_cali76',
-    name: 'Origin Effects Cali76',
+    name: "Origin Effects Cali76 Compact Deluxe",
     brand: 'Origin Effects',
     category: 'effector',
     subCategory: 'dynamics_utility',
@@ -2965,7 +2965,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   },
   {
     id: 'extra_e_boss_me90',
-    name: 'BOSS ME-90 (ME-80系)',
+    name: "BOSS ME-90",
     brand: 'BOSS',
     category: 'effector',
     subCategory: 'multi_amp_sim',
@@ -3031,21 +3031,19 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   },
   {
     id: 'extra_e_ibanez_wh10',
-    name: 'Ibanez WH10 Wah (V1 / V3)',
+    name: "Ibanez WH10V3",
     brand: 'Ibanez',
     category: 'effector',
     subCategory: 'wah_filter',
     subCategoryLabel: 'ワウペダル（広レンジ名機）',
-    era: '1987年〜（現行V3）',
+    era: "V3",
     priceRange: '約1.6万〜2万円（V1中古は高額）',
     colorHex: '#64748b',
     accentHex: '#10b981',
     visualType: 'wah_treadle',
-    description:
-      'Cry BabyやVOXとは異なるオペアンプ回路を採用し、圧倒的に広い周波数レンジと強烈なエグみ・音量ブースト感を生む伝説のワウペダル。レッチリのジョン・フルシアンテの代名詞的トーンの核心として世界中で熱狂的人気を誇る。',
-    famousUsers: ['John Frusciante (Red Hot Chili Peppers)', 'Omar Rodríguez-López'],
-    trivia:
-      'オリジナルV1はプラスチック筐体ゆえ踏みすぎて割れるのが悩みだったが、現行V3は頑丈なダイキャスト筐体＋DEPTHノブ＋ギター/ベース切替＋バッファード/トゥルーバイパス切替まで備えた完全版に進化した。',
+    description: "オリジナルのWH10を踏襲し、バイパス方式の切り替えを備えた第3世代。",
+    famousUsers: [],
+    trivia: "",
     features: {
       is_guitar: 0,
       origin_japan: 1,
@@ -3063,7 +3061,7 @@ export const EXTRA_EFFECTORS: GearItem[] = [
   },
   {
     id: 'extra_e_strymon_flint',
-    name: 'Strymon Flint',
+    name: "Strymon Flint V1",
     brand: 'Strymon',
     category: 'effector',
     subCategory: 'reverb',

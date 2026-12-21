@@ -1,3 +1,4 @@
+import { needsModelDetail, modelKey } from '../engine/modelName';
 import { useCloudSync } from './useCloudSync';
 import { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import type {
@@ -102,8 +103,10 @@ export function useGame() {
   const allGears = useMemo(() => {
     const mergedMap = new Map<string, GearItem>();
     for (const g of BUILTIN_GEARS) mergedMap.set(g.id, g);
-    for (const g of cloudGears) mergedMap.set(g.id, g);
-    for (const g of customGears) mergedMap.set(g.id, g);
+    for (const g of cloudGears)
+      if (!needsModelDetail(g.brand, g.name) && !mergedMap.has(g.id)) mergedMap.set(g.id, g);
+    for (const g of customGears)
+      if (!needsModelDetail(g.brand, g.name) && !mergedMap.has(g.id)) mergedMap.set(g.id, g);
     const combined = Array.from(mergedMap.values());
     const withCommunity = applyCommunityVotes(combined, cloudVotes);
     return applyLearnedAdjustments(withCommunity);
@@ -133,7 +136,7 @@ export function useGame() {
   const [currentGuessFromAi, setCurrentGuessFromAi] = useState(false);
   const [taughtGearName, setTaughtGearName] = useState<string | null>(null);
 
-  // On-demand AI one-shot inference states (only invoked from player_won screen)
+  // On-demand AI follow-up states (only invoked from player_won screen)
   const [aiLoading, setAiLoading] = useState(false);
   const [aiProvider, setAiProvider] = useState<string | null>(null);
   const [aiReasoning, setAiReasoning] = useState<string | null>(null);
@@ -191,6 +194,9 @@ export function useGame() {
     [currentGuess, history],
   );
 
+  const [followUp, setFollowUp] = useState('');
+  const [aiAnswers, setAiAnswers] = useState<{ question: string; answer: AnswerValue }[]>([]);
+  const [unresolved, setUnresolved] = useState(false);
   const pendingAi = useRef<AbortController | null>(null);
   const cancelAi = useCallback(() => {
     pendingAi.current?.abort();
@@ -205,72 +211,106 @@ export function useGame() {
 
   const resetAiState = useCallback(() => {
     cancelAi();
+    setFollowUp('');
+    setAiAnswers([]);
+    setUnresolved(false);
     setAiProvider(null);
     setAiReasoning(null);
     setAiExcludedNames([]);
     setCurrentGuessFromAi(false);
   }, [cancelAi]);
 
-  // Optional one-shot AI guess invoked exclusively by the user on the player_won screen
-  const handleAskAiOneShot = useCallback(async () => {
-    if (
-      phase !== 'player_won' ||
-      taughtGearName ||
-      !aiStatus.available ||
-      aiLoading ||
-      pendingAi.current
-    )
-      return;
-    const request = new AbortController();
-    pendingAi.current = request;
-    setAiLoading(true);
-    try {
-      const res = await requestAiOpenWorldStep(
-        {
-          mode,
-          history: history.map((h) => ({ question: h.questionText, answer: h.answer })),
-          excludedNames: aiExcludedNames,
-          topBayesCandidates: ranked.slice(0, 6).map((r) => ({
-            name: r.item.name,
-            brand: r.item.brand,
-            score: Number(r.probability.toFixed(3)),
-          })),
-          turnCount: 25,
-        },
-        request.signal,
-      );
-      if (request.signal.aborted) return;
-      if (res && res.action === 'guess' && res.guess) {
-        const item = buildGearItemFromAiGuess(res.guess, history);
-        playEurekaChord();
-        setAiProvider(res.provider);
-        setAiReasoning(res.reasoning ?? null);
-        setCurrentGuess(item);
-        setCurrentGuessFromAi(true);
-        setPhase('guessing');
-      } else {
-        showToast('AI応答が混み合っています。下のフォームから登録できます');
+  const handleAskAi = useCallback(
+    async (answer?: AnswerValue) => {
+      if (
+        phase !== 'player_won' ||
+        taughtGearName ||
+        !aiStatus.available ||
+        aiLoading ||
+        pendingAi.current
+      )
+        return;
+      const answers =
+        followUp && answer ? [...aiAnswers, { question: followUp, answer }] : aiAnswers;
+      setAiAnswers(answers);
+      setFollowUp('');
+      const request = new AbortController();
+      pendingAi.current = request;
+      setAiLoading(true);
+      try {
+        const res = await requestAiOpenWorldStep(
+          {
+            mode,
+            history: [
+              ...history.map((h) => ({ question: h.questionText, answer: h.answer })),
+              ...answers,
+            ],
+            excludedNames: aiExcludedNames,
+            topBayesCandidates: ranked.slice(0, 6).map((r) => ({
+              name: r.item.name,
+              brand: r.item.brand,
+              score: Number(r.probability.toFixed(3)),
+            })),
+            turnCount: history.length + answers.length,
+          },
+          request.signal,
+        );
+        if (request.signal.aborted) return;
+        if (res?.action === 'ask' && res.question) {
+          if (
+            answers.length >= 4 ||
+            answers.some((a) => a.question === res.question) ||
+            history.some((h) => h.questionText === res.question)
+          ) {
+            setUnresolved(true);
+          } else setFollowUp(res.question);
+        } else if (res?.action === 'guess' && res.guess) {
+          if (needsModelDetail(res.guess.brand, res.guess.name)) {
+            setUnresolved(true);
+            return;
+          }
+          const item = buildGearItemFromAiGuess(res.guess, history);
+          playEurekaChord();
+          setAiProvider(res.provider);
+          setAiReasoning(res.reasoning ?? null);
+          const known = allGears.find(
+            (g) => modelKey(formatGearDisplayName(g)) === modelKey(formatGearDisplayName(item)),
+          );
+          if (known && aiExcludedNames.includes(formatGearDisplayName(known))) {
+            setUnresolved(true);
+            return;
+          }
+          setCurrentGuess(known ?? item);
+          setCurrentGuessFromAi(true);
+          setPhase('guessing');
+        } else {
+          showToast('AI応答が混み合っています。下のフォームから登録できます');
+        }
+      } catch {
+        if (!request.signal.aborted)
+          showToast('AI応答が混み合っています。下のフォームから登録できます');
+      } finally {
+        if (pendingAi.current === request) {
+          pendingAi.current = null;
+          setAiLoading(false);
+        }
       }
-    } catch {
-      if (!request.signal.aborted)
-        showToast('AI応答が混み合っています。下のフォームから登録できます');
-    } finally {
-      if (pendingAi.current === request) {
-        pendingAi.current = null;
-        setAiLoading(false);
-      }
-    }
-  }, [
-    phase,
-    taughtGearName,
-    aiStatus.available,
-    aiLoading,
-    mode,
-    history,
-    aiExcludedNames,
-    ranked,
-    showToast,
-  ]);
+    },
+    [
+      followUp,
+      aiAnswers,
+      allGears,
+      phase,
+      taughtGearName,
+      aiStatus.available,
+      aiLoading,
+      mode,
+      history,
+      aiExcludedNames,
+      ranked,
+      showToast,
+    ],
+  );
 
   // Start a new game
   const startGame = useCallback(
@@ -389,7 +429,7 @@ export function useGame() {
     playEurekaChord();
     const displayLabel = formatGearDisplayName(currentGuess);
 
-    if (currentGuessFromAi) {
+    if (currentGuessFromAi && !allGears.some((g) => g.id === currentGuess.id)) {
       registerGear(currentGuess);
     } else {
       learnFromVerifiedSession(currentGuess, history);
@@ -609,6 +649,8 @@ export function useGame() {
 
   return {
     activeQuestion,
+    followUp,
+    unresolved,
     aiLoading,
     aiProvider,
     aiReasoning,
@@ -632,7 +674,7 @@ export function useGame() {
     guessAttempts,
     guitarCount,
     handleAnswer,
-    handleAskAiOneShot,
+    handleAskAi,
     handleDeleteCustom,
     handleGuessCorrect,
     handleGuessWrong,

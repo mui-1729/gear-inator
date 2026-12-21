@@ -1,3 +1,4 @@
+import { needsModelDetail } from '../engine/modelName';
 import React, { useMemo, useState } from 'react';
 import { PlusCircle, Search, Sparkles } from 'lucide-react';
 import type { AnswerRecord, GearCategory, GearItem, GearSubCategory } from '../types';
@@ -76,7 +77,7 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (needsModelDetail(brand, name)) return;
     const subInfo =
       SUBCAT_OPTIONS[category].find((s) => s.value === subCategory) || SUBCAT_OPTIONS[category][0];
 
@@ -220,9 +221,14 @@ export const TeachGearForm: React.FC<TeachGearFormProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="例: Mustang / Metal Muff / etc."
+                placeholder="例: Player II Stratocaster HSS"
                 className="w-full px-3 py-2 text-sm rounded-xl bg-zinc-900 border border-white/10 text-white"
               />
+              {name.trim() && needsModelDetail(brand, name) && (
+                <p role="alert" className="text-xs text-amber-300">
+                  総称や複数機種ではなく、シリーズや型番を含む1機種を入力してください。
+                </p>
+              )}
             </div>
           </div>
 
