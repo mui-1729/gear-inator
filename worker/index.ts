@@ -1,0 +1,803 @@
+export interface Env {
+  ASSETS: { fetch(req: Request): Promise<Response> };
+  AI?: { run(model: string, input: unknown): Promise<unknown> };
+  GEMINI_API_KEY?: string;
+}
+
+type GearCategory = 'guitar' | 'effector';
+type GameMode = 'all' | 'guitar' | 'effector';
+type AnswerValue = 'yes' | 'probably_yes' | 'unknown' | 'probably_no' | 'no';
+
+type GearSubCategory =
+  | 'electric_solid'
+  | 'electric_hollow'
+  | 'electric_modern'
+  | 'electric_radical'
+  | 'acoustic'
+  | 'classical'
+  | 'extended_special'
+  | 'overdrive'
+  | 'distortion'
+  | 'fuzz'
+  | 'booster_preamp'
+  | 'delay'
+  | 'reverb'
+  | 'modulation'
+  | 'wah_filter'
+  | 'pitch_octave'
+  | 'dynamics_utility'
+  | 'multi_amp_sim';
+
+interface AiGuessRequest {
+  mode: GameMode;
+  history: { question: string; answer: AnswerValue }[];
+  excludedNames: string[];
+  topBayesCandidates: { name: string; brand: string; score: number }[];
+  turnCount: number;
+}
+
+interface AiGuessPayload {
+  name: string;
+  brand: string;
+  category: GearCategory;
+  subCategory: GearSubCategory;
+  subCategoryLabel: string;
+  era: string;
+  priceRange: string;
+  colorHex: string;
+  description: string;
+  famousUsers: string[];
+  trivia: string;
+  confidence: number;
+}
+
+interface AiGuessResponse {
+  action: 'ask' | 'guess';
+  question?: string;
+  hint?: string;
+  guess?: AiGuessPayload;
+  provider: 'cloudflare-workers-ai' | 'gemini' | 'fallback';
+  reasoning?: string;
+}
+
+const MAX_BODY_BYTES = 32 * 1024;
+const MAX_HISTORY_ITEMS = 40;
+const MAX_EXCLUDED_ITEMS = 30;
+const MAX_TOP_CANDIDATES = 10;
+const GEMINI_TIMEOUT_MS = 8500;
+const GEMINI_ENDPOINT =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const WORKERS_AI_MODELS = [
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+  '@cf/meta/llama-3.1-8b-instruct',
+] as const;
+
+const VALID_MODES = new Set<GameMode>(['all', 'guitar', 'effector']);
+const VALID_ANSWERS = new Set<AnswerValue>([
+  'yes',
+  'probably_yes',
+  'unknown',
+  'probably_no',
+  'no',
+]);
+
+const SUBCATEGORY_LABELS: Record<GearSubCategory, string> = {
+  electric_solid: 'ソリッドエレキギター',
+  electric_hollow: 'ホロウ／セミアコギター',
+  electric_modern: 'モダン／ハイテクエレキ',
+  electric_radical: '変形ギター',
+  acoustic: 'アコースティックギター',
+  classical: 'クラシック／ナイロンギター',
+  extended_special: '多弦・特殊ギター',
+  overdrive: 'オーバードライブ',
+  distortion: 'ディストーション',
+  fuzz: 'ファズ',
+  booster_preamp: 'ブースター／プリアンプ',
+  delay: 'ディレイ',
+  reverb: 'リバーブ',
+  modulation: 'モジュレーション',
+  wah_filter: 'ワウ／フィルター',
+  pitch_octave: 'ピッチ／オクターブ',
+  dynamics_utility: 'コンプ／EQ／ユーティリティ',
+  multi_amp_sim: 'マルチ／アンプシミュレーター',
+};
+
+const GUITAR_SUBCATEGORIES = new Set<GearSubCategory>([
+  'electric_solid',
+  'electric_hollow',
+  'electric_modern',
+  'electric_radical',
+  'acoustic',
+  'classical',
+  'extended_special',
+]);
+
+const VALID_SUBCATEGORIES = new Set<string>(Object.keys(SUBCATEGORY_LABELS));
+
+const ANSWER_LABELS_JA: Record<AnswerValue, string> = {
+  yes: 'はい',
+  probably_yes: 'たぶんはい',
+  unknown: 'わからない',
+  probably_no: 'たぶんいいえ',
+  no: 'いいえ',
+};
+
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super('REQUEST_BODY_TOO_LARGE');
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+class InvalidJsonError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidJsonError';
+  }
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function logEvent(
+  level: 'log' | 'warn' | 'error',
+  event: string,
+  fields: Record<string, unknown>,
+): void {
+  const line = JSON.stringify({
+    event,
+    ts: new Date().toISOString(),
+    ...fields,
+  });
+  if (level === 'error') {
+    console.error(line);
+  } else if (level === 'warn') {
+    console.warn(line);
+  } else {
+    console.log(line);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function normalizeModelName(name: string): string {
+  return name.toLowerCase().replace(/[\s\-_/・()（）]+/g, '');
+}
+
+async function readBoundedJson(request: Request, maxBytes: number): Promise<unknown> {
+  const contentLengthHeader = request.headers.get('content-length');
+  if (contentLengthHeader !== null) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new PayloadTooLargeError();
+    }
+  }
+
+  if (!request.body) {
+    throw new InvalidJsonError('Request body is empty');
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new PayloadTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) {
+    throw new InvalidJsonError('Request body is empty');
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(merged);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new InvalidJsonError('Invalid JSON payload');
+  }
+}
+
+function validateAiGuessRequest(raw: unknown): AiGuessRequest | string {
+  if (!isRecord(raw)) {
+    return 'Payload must be a JSON object';
+  }
+
+  const mode = raw.mode;
+  if (typeof mode !== 'string' || !VALID_MODES.has(mode as GameMode)) {
+    return 'mode must be one of "all", "guitar", or "effector"';
+  }
+
+  const turnCount = raw.turnCount;
+  if (
+    typeof turnCount !== 'number' ||
+    !Number.isFinite(turnCount) ||
+    turnCount < 0 ||
+    turnCount > 200
+  ) {
+    return 'turnCount must be a finite number between 0 and 200';
+  }
+
+  if (!Array.isArray(raw.history)) {
+    return 'history must be an array';
+  }
+  const history: AiGuessRequest['history'] = [];
+  for (const entry of raw.history.slice(-MAX_HISTORY_ITEMS)) {
+    if (!isRecord(entry)) {
+      return 'Each history entry must be an object';
+    }
+    const question = sanitizeText(entry.question, 220);
+    const answer = entry.answer;
+    if (!question || typeof answer !== 'string' || !VALID_ANSWERS.has(answer as AnswerValue)) {
+      return 'Each history entry requires a non-empty question and valid answer';
+    }
+    history.push({ question, answer: answer as AnswerValue });
+  }
+
+  if (!Array.isArray(raw.excludedNames)) {
+    return 'excludedNames must be an array';
+  }
+  const excludedNames: string[] = [];
+  for (const entry of raw.excludedNames.slice(0, MAX_EXCLUDED_ITEMS)) {
+    if (typeof entry !== 'string') {
+      return 'excludedNames entries must be strings';
+    }
+    const trimmed = sanitizeText(entry, 120);
+    if (trimmed) excludedNames.push(trimmed);
+  }
+
+  if (!Array.isArray(raw.topBayesCandidates)) {
+    return 'topBayesCandidates must be an array';
+  }
+  const topBayesCandidates: AiGuessRequest['topBayesCandidates'] = [];
+  for (const entry of raw.topBayesCandidates.slice(0, MAX_TOP_CANDIDATES)) {
+    if (!isRecord(entry)) {
+      return 'Each topBayesCandidates entry must be an object';
+    }
+    const name = sanitizeText(entry.name, 120);
+    const brand = sanitizeText(entry.brand, 80);
+    const score = entry.score;
+    if (!name || !brand || typeof score !== 'number' || !Number.isFinite(score)) {
+      return 'Each topBayesCandidates entry requires name, brand, and numeric score';
+    }
+    topBayesCandidates.push({
+      name,
+      brand,
+      score: Math.max(0, Math.min(1, score)),
+    });
+  }
+
+  return {
+    mode: mode as GameMode,
+    history,
+    excludedNames,
+    topBayesCandidates,
+    turnCount: Math.floor(turnCount),
+  };
+}
+
+function buildSystemPrompt(): string {
+  const allowedSubCategories = Object.keys(SUBCATEGORY_LABELS).join(' | ');
+  return [
+    'あなたは世界最高峰のギター＆エフェクター専門AI「AMP-9000」です。',
+    'アキネーター形式で、ユーザーが思い浮かべているギター本体またはエフェクター（既存データベース未収録のマイナーモデル、最新機種、国産ブティック、海外ハンドメイド、シグネチャーモデル、ヴィンテージレア機を含む）をオープンワールド知識でズバリ特定してください。',
+    '',
+    '【厳守ルール】',
+    '1. これまでの Q&A 履歴（history）を熟読し、絶対に過去の質問と重複・包含・矛盾する質問をしないこと。',
+    '   - 例：既に特定ブランドと判明しているのに国籍や別ブランドを聞かない。',
+    '   - 例：既にエレキと確定しているのにアコギの特徴を聞かない。',
+    '   - 例：既に2000年代以降と確定しているのに1980年代以前を聞かない。',
+    '   - 例：既に歪み系と確定しているのに空間系やワウの質問をしない。',
+    '2. excludedNames に挙げられた機種（既に外れた候補）は絶対に再提案しないこと。',
+    '3. topBayesCandidates はローカルベイズ推論の上位参考候補だが、既存DB外の機種の可能性も高く、履歴と矛盾する場合は大胆にDB外の本命を推理すること。',
+    '4. まだ1機種に絞れず turnCount < 22 の場合は action を "ask" にし、ユーザーが「はい／いいえ」で直感的に答えられる鋭い1問を日本語で作ること。',
+    '5. 1機種に絞れた場合、または turnCount >= 22 の場合は必ず action を "guess" にして特定結果を返すこと。',
+    `6. subCategory は必ず次のいずれかの文字列のみ使用すること: ${allowedSubCategories}`,
+    '7. colorHex はその機材の象徴的なカラーを "#RRGGBB" 形式で返すこと。',
+    '8. 出力は前置きやMarkdownのコードフェンスを一切付けず、厳格なJSONオブジェクト1個のみを返すこと。',
+    '',
+    '【"ask" 時の出力JSONスキーマ】',
+    '{"action":"ask","question":"日本語のはい/いいえで答えやすい1問","hint":"短いヒント","reasoning":"この質問で切り分けたい狙い"}',
+    '',
+    '【"guess" 時の出力JSONスキーマ】',
+    '{"action":"guess","guess":{"name":"正式モデル名","brand":"ブランド名","category":"guitar"|"effector","subCategory":"有効なGearSubCategory","subCategoryLabel":"日本語カテゴリ名","era":"発売年代例: 2010年代","priceRange":"価格帯目安例: 3〜4万円","colorHex":"#RRGGBB","description":"日本語の簡潔な解説(100文字前後)","famousUsers":["代表的な使用ギタリスト"],"trivia":"日本語の通なトリビア(80文字前後)","confidence":0.85},"reasoning":"推理根拠"}',
+  ].join('\n');
+}
+
+function buildUserPrompt(req: AiGuessRequest): string {
+  const modeLabel =
+    req.mode === 'guitar'
+      ? 'ギター本体のみ'
+      : req.mode === 'effector'
+        ? 'エフェクターのみ'
+        : 'ギターまたはエフェクター';
+
+  const historyLines =
+    req.history.length > 0
+      ? req.history.map((h, i) => `Q${i + 1}. ${h.question} -> ${ANSWER_LABELS_JA[h.answer]}`)
+      : ['（まだ回答履歴なし）'];
+
+  const excludedText =
+    req.excludedNames.length > 0 ? req.excludedNames.join(' / ') : 'なし';
+
+  const candidateLines =
+    req.topBayesCandidates.length > 0
+      ? req.topBayesCandidates.map(
+          (c, i) => `${i + 1}. ${c.brand} ${c.name} (${Math.round(c.score * 100)}%)`,
+        )
+      : ['（候補なし）'];
+
+  const turnInstruction =
+    req.turnCount >= 22
+      ? '※ turnCount が 22 以上のため、今回は必ず action="guess" で最も可能性の高い1機種を特定してください。'
+      : '※ まだ絞り込めていない場合は action="ask"、確信を持って特定できた場合は action="guess" を返してください。';
+
+  return [
+    `対象モード: ${modeLabel}`,
+    `現在の質問回数 (turnCount): ${req.turnCount}`,
+    '',
+    '【これまでの Q&A 履歴】',
+    ...historyLines,
+    '',
+    `【既に外した候補 (再提案禁止)】: ${excludedText}`,
+    '',
+    '【参考ベイズ上位候補】',
+    ...candidateLines,
+    '',
+    turnInstruction,
+    '厳格なJSONオブジェクト1個のみで回答してください。',
+  ].join('\n');
+}
+
+function extractJsonObject(raw: unknown): unknown | null {
+  if (isRecord(raw)) {
+    return raw;
+  }
+  if (typeof raw !== 'string') {
+    return null;
+  }
+
+  let text = raw.trim();
+  if (!text) return null;
+
+  // 1. Direct JSON parse
+  try {
+    return JSON.parse(text);
+  } catch {
+    // continue to fenced/balanced extraction
+  }
+
+  // 2. Markdown code fence extraction
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    try {
+      return JSON.parse(fenceMatch[1].trim());
+    } catch {
+      text = fenceMatch[1].trim();
+    }
+  }
+
+  // 3. Balanced brace scan for first valid JSON object
+  const start = text.indexOf('{');
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        const candidate = text.slice(start, i + 1);
+        try {
+          return JSON.parse(candidate);
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function validateAiOutput(
+  raw: unknown,
+  provider: 'gemini' | 'cloudflare-workers-ai',
+  req: AiGuessRequest,
+): AiGuessResponse | null {
+  const parsed = extractJsonObject(raw);
+  if (!isRecord(parsed)) return null;
+
+  const action = parsed.action;
+  const reasoning = sanitizeText(parsed.reasoning, 260) || undefined;
+
+  if (action === 'ask') {
+    if (req.turnCount >= 22) {
+      return null;
+    }
+    const question = sanitizeText(parsed.question, 200);
+    if (!question || question.length < 4) return null;
+    const hint = sanitizeText(parsed.hint, 160) || undefined;
+    return {
+      action: 'ask',
+      question,
+      hint,
+      provider,
+      reasoning,
+    };
+  }
+
+  if (action === 'guess') {
+    if (!isRecord(parsed.guess)) return null;
+    const g = parsed.guess;
+
+    const name = sanitizeText(g.name, 120);
+    const brand = sanitizeText(g.brand, 80);
+    if (!name || !brand) return null;
+
+    const normalizedExcluded = new Set(req.excludedNames.map(normalizeModelName));
+    if (
+      normalizedExcluded.has(normalizeModelName(name)) ||
+      normalizedExcluded.has(normalizeModelName(`${brand} ${name}`))
+    ) {
+      return null;
+    }
+
+    const rawSubCategory = sanitizeText(g.subCategory, 40);
+    if (!VALID_SUBCATEGORIES.has(rawSubCategory)) {
+      return null;
+    }
+    const subCategory = rawSubCategory as GearSubCategory;
+
+    const expectedCategory: GearCategory = GUITAR_SUBCATEGORIES.has(subCategory)
+      ? 'guitar'
+      : 'effector';
+    const rawCategory = g.category;
+    const category: GearCategory =
+      rawCategory === 'guitar' || rawCategory === 'effector' ? rawCategory : expectedCategory;
+    if (category !== expectedCategory) {
+      return null;
+    }
+
+    const rawColor = sanitizeText(g.colorHex, 16);
+    const colorHex = /^#[0-9a-fA-F]{6}$/.test(rawColor)
+      ? rawColor
+      : category === 'guitar'
+        ? '#b45309'
+        : '#4f46e5';
+
+    const famousUsers: string[] = [];
+    if (Array.isArray(g.famousUsers)) {
+      for (const u of g.famousUsers.slice(0, 5)) {
+        const cleaned = sanitizeText(u, 80);
+        if (cleaned) famousUsers.push(cleaned);
+      }
+    }
+
+    const rawConfidence = typeof g.confidence === 'number' ? g.confidence : 0.78;
+    const confidence = Number.isFinite(rawConfidence)
+      ? Math.max(0.05, Math.min(1, rawConfidence))
+      : 0.78;
+
+    return {
+      action: 'guess',
+      guess: {
+        name,
+        brand,
+        category,
+        subCategory,
+        subCategoryLabel:
+          sanitizeText(g.subCategoryLabel, 60) || SUBCATEGORY_LABELS[subCategory],
+        era: sanitizeText(g.era, 40) || '不明',
+        priceRange: sanitizeText(g.priceRange, 60) || '不明',
+        colorHex,
+        description:
+          sanitizeText(g.description, 320) ||
+          `${brand} が手がける ${SUBCATEGORY_LABELS[subCategory]}。`,
+        famousUsers,
+        trivia: sanitizeText(g.trivia, 260) || '回答内容からオープンワールド知識で特定しました。',
+        confidence,
+      },
+      provider,
+      reasoning,
+    };
+  }
+
+  return null;
+}
+
+function extractWorkersAiText(result: unknown): unknown {
+  if (!isRecord(result)) return result;
+  if ('response' in result) {
+    return result.response;
+  }
+  if (Array.isArray(result.choices) && result.choices.length > 0) {
+    const first = result.choices[0];
+    if (isRecord(first) && isRecord(first.message) && 'content' in first.message) {
+      return first.message.content;
+    }
+  }
+  return result;
+}
+
+async function callGemini(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  req: AiGuessRequest,
+): Promise<AiGuessResponse> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(GEMINI_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.25,
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Gemini HTTP ${response.status}`);
+    }
+
+    const data: unknown = await response.json();
+    if (!isRecord(data) || !Array.isArray(data.candidates) || data.candidates.length === 0) {
+      throw new Error('Gemini returned empty candidates');
+    }
+
+    const first = data.candidates[0];
+    if (!isRecord(first) || !isRecord(first.content) || !Array.isArray(first.content.parts)) {
+      throw new Error('Gemini response content malformed');
+    }
+
+    const textPart = first.content.parts.find(
+      (part): part is Record<string, unknown> =>
+        isRecord(part) && typeof part.text === 'string' && part.text.trim().length > 0,
+    );
+    if (!textPart) {
+      throw new Error('Gemini returned no text part');
+    }
+
+    const validated = validateAiOutput(textPart.text, 'gemini', req);
+    if (!validated) {
+      throw new Error('Gemini JSON failed validation');
+    }
+    return validated;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function callWorkersAiModel(
+  ai: NonNullable<Env['AI']>,
+  model: string,
+  systemPrompt: string,
+  userPrompt: string,
+  req: AiGuessRequest,
+): Promise<AiGuessResponse> {
+  const result = await ai.run(model, {
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    temperature: 0.25,
+    max_tokens: 700,
+  });
+
+  const payload = extractWorkersAiText(result);
+  const validated = validateAiOutput(payload, 'cloudflare-workers-ai', req);
+  if (!validated) {
+    throw new Error(`Workers AI (${model}) output failed validation`);
+  }
+  return validated;
+}
+
+function getAvailableProvider(env: Env): 'gemini' | 'cloudflare-workers-ai' | 'none' {
+  if (typeof env.GEMINI_API_KEY === 'string' && env.GEMINI_API_KEY.trim().length > 0) {
+    return 'gemini';
+  }
+  if (env.AI) {
+    return 'cloudflare-workers-ai';
+  }
+  return 'none';
+}
+
+async function handleAiGuess(request: Request, env: Env): Promise<Response> {
+  const requestId = crypto.randomUUID().slice(0, 8);
+
+  let rawBody: unknown;
+  try {
+    rawBody = await readBoundedJson(request, MAX_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      logEvent('warn', 'ai_guess_payload_too_large', { requestId });
+      return jsonResponse({ error: 'PAYLOAD_TOO_LARGE', maxBytes: MAX_BODY_BYTES }, 413);
+    }
+    if (err instanceof InvalidJsonError) {
+      return jsonResponse({ error: 'INVALID_JSON', detail: err.message }, 400);
+    }
+    throw err;
+  }
+
+  const validatedReq = validateAiGuessRequest(rawBody);
+  if (typeof validatedReq === 'string') {
+    return jsonResponse({ error: 'INVALID_REQUEST', detail: validatedReq }, 400);
+  }
+
+  logEvent('log', 'ai_guess_start', {
+    requestId,
+    mode: validatedReq.mode,
+    turnCount: validatedReq.turnCount,
+    historyCount: validatedReq.history.length,
+    excludedCount: validatedReq.excludedNames.length,
+  });
+
+  const systemPrompt = buildSystemPrompt();
+  const userPrompt = buildUserPrompt(validatedReq);
+  const failures: string[] = [];
+
+  // 1. Primary: Gemini REST API (if GEMINI_API_KEY is configured)
+  const geminiKey = typeof env.GEMINI_API_KEY === 'string' ? env.GEMINI_API_KEY.trim() : '';
+  if (geminiKey) {
+    const startMs = Date.now();
+    try {
+      const result = await callGemini(geminiKey, systemPrompt, userPrompt, validatedReq);
+      logEvent('log', 'ai_provider_ok', {
+        requestId,
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        action: result.action,
+        durationMs: Date.now() - startMs,
+      });
+      return jsonResponse(result, 200);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'unknown error';
+      failures.push(`gemini: ${reason}`);
+      logEvent('warn', 'ai_provider_fail', {
+        requestId,
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        reason,
+        durationMs: Date.now() - startMs,
+      });
+    }
+  }
+
+  // 2. Fallback: Cloudflare Workers AI (70B -> 8B)
+  if (env.AI) {
+    for (const model of WORKERS_AI_MODELS) {
+      const startMs = Date.now();
+      try {
+        const result = await callWorkersAiModel(
+          env.AI,
+          model,
+          systemPrompt,
+          userPrompt,
+          validatedReq,
+        );
+        logEvent('log', 'ai_provider_ok', {
+          requestId,
+          provider: 'cloudflare-workers-ai',
+          model,
+          action: result.action,
+          durationMs: Date.now() - startMs,
+        });
+        return jsonResponse(result, 200);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'unknown error';
+        failures.push(`${model}: ${reason}`);
+        logEvent('warn', 'ai_provider_fail', {
+          requestId,
+          provider: 'cloudflare-workers-ai',
+          model,
+          reason,
+          durationMs: Date.now() - startMs,
+        });
+      }
+    }
+  }
+
+  const detail =
+    failures.length > 0 ? failures.join(' | ') : 'No AI provider binding or secret configured';
+  logEvent('error', 'ai_unavailable', { requestId, detail });
+  return jsonResponse({ error: 'AI_UNAVAILABLE', detail }, 503);
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/ai-status') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+      }
+      const provider = getAvailableProvider(env);
+      const available = provider !== 'none';
+      logEvent('log', 'ai_status', { available, provider });
+      return jsonResponse({ available, provider }, 200);
+    }
+
+    if (url.pathname === '/api/ai-guess') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+      }
+      try {
+        return await handleAiGuess(request, env);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'unexpected error';
+        logEvent('error', 'ai_guess_internal_error', { reason });
+        return jsonResponse({ error: 'INTERNAL_ERROR' }, 500);
+      }
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};

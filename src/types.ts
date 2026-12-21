@@ -107,6 +107,8 @@ export interface AnswerRecord {
   questionId: string;
   questionText: string;
   answer: AnswerValue;
+  /** Optional implied answers applied atomically by a multi-choice shortcut */
+  implied?: { questionId: string; answer: AnswerValue }[];
 }
 
 export interface RankedCandidate {
@@ -125,4 +127,68 @@ export interface InferenceSnapshot {
   excludedIds: string[];
   history: AnswerRecord[];
   guessAttempts: number;
+}
+
+export type InferenceStrategy = 'multi_choice' | 'info_gain' | 'top_k_duel' | 'llm_open_world';
+
+/** 絶対一致度メトリクス（偽の確信＆収録外 OOD 検知用） */
+export interface MatchDiagnostics {
+  topItemId: string | null;
+  /** 0.0〜1.0: 1位候補の回答との絶対一致率 */
+  absoluteMatchScore: number;
+  /** 1位候補に対する強い矛盾回答の数 */
+  hardContradictions: number;
+  /** 有効候補数 (2^Entropy) */
+  effectiveCandidates: number;
+  /** 収録外（OOD）と推定されるか */
+  isLikelyOutOfCatalog: boolean;
+  /** 現在の探索戦略 */
+  strategy: InferenceStrategy;
+}
+
+export interface MultiChoiceOption {
+  id: string;
+  label: string;
+  subLabel?: string;
+  accent?: string;
+  impliedAnswers: { questionId: string; answer: AnswerValue }[];
+}
+
+export interface MultiChoiceQuestion {
+  id: string;
+  text: string;
+  hint?: string;
+  options: MultiChoiceOption[];
+}
+
+export interface AiGuessRequest {
+  mode: GameMode;
+  history: { question: string; answer: AnswerValue }[];
+  excludedNames: string[];
+  topBayesCandidates: { name: string; brand: string; score: number }[];
+  turnCount: number;
+}
+
+export interface AiGuessPayload {
+  name: string;
+  brand: string;
+  category: GearCategory;
+  subCategory: GearSubCategory;
+  subCategoryLabel: string;
+  era: string;
+  priceRange: string;
+  colorHex: string;
+  description: string;
+  famousUsers: string[];
+  trivia: string;
+  confidence: number;
+}
+
+export interface AiGuessResponse {
+  action: 'ask' | 'guess';
+  question?: string;
+  hint?: string;
+  guess?: AiGuessPayload;
+  provider: 'cloudflare-workers-ai' | 'gemini' | 'fallback';
+  reasoning?: string;
 }

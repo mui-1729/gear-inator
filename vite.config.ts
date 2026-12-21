@@ -11,7 +11,11 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'lucide-react'],
           'vendor-supabase': ['@supabase/supabase-js'],
           'gear-data-guitars': ['./src/data/guitars.ts', './src/data/guitarsExtra.ts'],
-          'gear-data-effectors': ['./src/data/effectors.ts', './src/data/effectorsExtra.ts'],
+          'gear-data-effectors': [
+            './src/data/effectors.ts',
+            './src/data/effectorsExtra.ts',
+            './src/data/effectorsJapan.ts',
+          ],
         },
       },
     },

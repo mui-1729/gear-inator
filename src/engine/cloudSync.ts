@@ -1,3 +1,4 @@
+import { QUESTION_MAP } from '../data/questions';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AnswerRecord, GameMode, GearItem } from '../types';
 
@@ -212,10 +213,73 @@ export function applyCommunityVotes(items: GearItem[], votes: CommunityVoteMap):
     const merged = { ...item.features };
     for (const [qId, stat] of Object.entries(itemVotes)) {
       if (stat.voteCount <= 0) continue;
+      const strictness = QUESTION_MAP[qId]?.strictness;
+      if (strictness === 'absolute' || strictness === 'hard') continue;
       const base = merged[qId] ?? 0;
       const blended = (base * priorWeight + stat.scoreSum) / (priorWeight + stat.voteCount);
       merged[qId] = Number(Math.max(0, Math.min(1, blended)).toFixed(3));
     }
     return { ...item, features: merged };
   });
+}
+
+/**
+ * 直近のプレイセッションから質問別の実測 unknown 率と機材の動的人気度ブーストを集計する
+ */
+export async function fetchLearningTelemetry(): Promise<{
+  unknownRates: Record<string, number>;
+  popularityBoost: Record<string, number>;
+}> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { unknownRates: {}, popularityBoost: {} };
+  }
+  try {
+    const { data, error } = await supabase
+      .from('play_sessions')
+      .select('gear_id, answers')
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (error || !data) {
+      return { unknownRates: {}, popularityBoost: {} };
+    }
+
+    const gearCounts = new Map<string, number>();
+    const qStats = new Map<string, { total: number; unknown: number }>();
+
+    for (const row of data) {
+      if (row.gear_id) {
+        const id = String(row.gear_id);
+        gearCounts.set(id, (gearCounts.get(id) ?? 0) + 1);
+      }
+      if (Array.isArray(row.answers)) {
+        for (const entry of row.answers) {
+          if (!entry || typeof entry !== 'object') continue;
+          const q = (entry as { q?: unknown }).q;
+          const a = (entry as { a?: unknown }).a;
+          if (typeof q !== 'string' || typeof a !== 'string') continue;
+          const prev = qStats.get(q) ?? { total: 0, unknown: 0 };
+          prev.total += 1;
+          if (a === 'unknown') prev.unknown += 1;
+          qStats.set(q, prev);
+        }
+      }
+    }
+
+    const unknownRates: Record<string, number> = {};
+    for (const [qId, stat] of qStats.entries()) {
+      if (stat.total >= 5) {
+        unknownRates[qId] = Number((stat.unknown / stat.total).toFixed(3));
+      }
+    }
+
+    const popularityBoost: Record<string, number> = {};
+    for (const [gearId, count] of gearCounts.entries()) {
+      popularityBoost[gearId] = Number(Math.min(2.2, 1 + Math.log1p(count) * 0.35).toFixed(3));
+    }
+
+    return { unknownRates, popularityBoost };
+  } catch {
+    return { unknownRates: {}, popularityBoost: {} };
+  }
 }

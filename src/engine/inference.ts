@@ -4,6 +4,10 @@ import type {
   GameMode,
   GearItem,
   InferenceSnapshot,
+  InferenceStrategy,
+  MatchDiagnostics,
+  MultiChoiceOption,
+  MultiChoiceQuestion,
   Question,
   QuestionEvaluation,
   QuestionStrictness,
@@ -92,6 +96,22 @@ const S_TIER_POPULAR_IDS = new Set<string>([
   'extra_e_tc_polytune3',
   'extra_e_boss_ce2w',
   'extra_e_boss_od3',
+  // Japan ultra-staple effectors
+  'jp_e_boss_gt1',
+  'jp_e_boss_ms3',
+  'jp_e_boss_bd2w',
+  'jp_e_zoom_ms70cdr',
+  'jp_e_digitech_drop',
+  'jp_e_xotic_rc_booster',
+  'jp_e_xotic_sp_comp',
+  'jp_e_xotic_sl_drive',
+  'jp_e_vemuram_myriad_fuzz',
+  'jp_e_limetone_jackal',
+  'jp_e_limetone_focus',
+  'jp_e_madprof_shod',
+  'jp_e_maxon_od808',
+  'jp_e_maxon_sd9',
+  'jp_e_ehx_nano_bigmuff',
 ]);
 
 const NICHE_LOW_PRIOR_IDS = new Set<string>([
@@ -173,6 +193,27 @@ export function getFeatureValue(item: GearItem, question: Question): number {
   return question.defaultValue;
 }
 
+function isItemInQuestionDomain(item: GearItem, question: Question): boolean {
+  if (question.scope === 'guitar' && item.category !== 'guitar') {
+    return false;
+  }
+  if (question.scope === 'effector' && item.category !== 'effector') {
+    return false;
+  }
+
+  if (question.requires && question.requires.length > 0) {
+    for (const req of question.requires) {
+      const reqQ = QUESTION_MAP[req.featureId];
+      if (!reqQ) continue;
+      const reqVal = getFeatureValue(item, reqQ);
+      if (req.expected === 'yes' && reqVal < 0.35) return false;
+      if (req.expected === 'no' && reqVal > 0.65) return false;
+    }
+  }
+
+  return true;
+}
+
 /**
  * 【重要】条件付き尤度（Conditional Likelihood）
  * scope 外のアイテム（例：エフェクター質問に対するギター）や、
@@ -185,21 +226,8 @@ export function computeItemLikelihood(
   question: Question,
   answer: AnswerValue,
 ): number {
-  if (question.scope === 'guitar' && item.category !== 'guitar') {
+  if (!isItemInQuestionDomain(item, question)) {
     return 0.5;
-  }
-  if (question.scope === 'effector' && item.category !== 'effector') {
-    return 0.5;
-  }
-
-  if (question.requires && question.requires.length > 0) {
-    for (const req of question.requires) {
-      const reqQ = QUESTION_MAP[req.featureId];
-      if (!reqQ) continue;
-      const reqVal = getFeatureValue(item, reqQ);
-      if (req.expected === 'yes' && reqVal < 0.35) return 0.5;
-      if (req.expected === 'no' && reqVal > 0.65) return 0.5;
-    }
   }
 
   const f = getFeatureValue(item, question);
@@ -214,6 +242,7 @@ export function filterItemsByMode(items: GearItem[], mode: GameMode): GearItem[]
 export function initializeProbabilities(
   items: GearItem[],
   excludedIds: string[] = [],
+  popularityBoost?: Record<string, number>,
 ): Record<string, number> {
   const excluded = new Set(excludedIds);
   const probs: Record<string, number> = {};
@@ -223,7 +252,12 @@ export function initializeProbabilities(
     if (excluded.has(item.id)) {
       probs[item.id] = 0;
     } else {
-      const w = getItemPriorWeight(item);
+      const rawBoost = popularityBoost?.[item.id];
+      const boost =
+        typeof rawBoost === 'number' && Number.isFinite(rawBoost)
+          ? Math.max(0.5, Math.min(3.0, rawBoost))
+          : 1;
+      const w = getItemPriorWeight(item) * boost;
       probs[item.id] = w;
       totalWeight += w;
     }
@@ -437,8 +471,313 @@ function isQuestionEligible(
   return true;
 }
 
+const OPENING_GUITAR_MULTI_CHOICE: MultiChoiceQuestion = {
+  id: 'opening_guitar_type',
+  text: '思い浮かべているギターはどのタイプですか？',
+  hint: '最初に大分類を選ぶと一気に絞り込めます（迷ったら「わからない／迷う」でOK）',
+  options: [
+    {
+      id: 'guitar_solid',
+      label: 'エレキ・ソリッド',
+      subLabel: 'ストラト / テレキャス / レスポール / SG 等',
+      accent: '#f59e0b',
+      impliedAnswers: [
+        { questionId: 'g_electric', answer: 'yes' },
+        { questionId: 'g_hollow', answer: 'no' },
+        { questionId: 'g_pointy_radical', answer: 'probably_no' },
+        { questionId: 'g_headless', answer: 'no' },
+      ],
+    },
+    {
+      id: 'guitar_hollow',
+      label: 'セミアコ・フルアコ',
+      subLabel: 'ES-335 / ES-175 / Gretsch 等',
+      accent: '#d97706',
+      impliedAnswers: [
+        { questionId: 'g_electric', answer: 'yes' },
+        { questionId: 'g_hollow', answer: 'yes' },
+      ],
+    },
+    {
+      id: 'guitar_radical',
+      label: '変形・ヘッドレス・多弦',
+      subLabel: 'V / Explorer / Strandberg / 7弦・12弦 等',
+      accent: '#ef4444',
+      impliedAnswers: [
+        { questionId: 'g_electric', answer: 'yes' },
+        { questionId: 'g_hollow', answer: 'probably_no' },
+      ],
+    },
+    {
+      id: 'guitar_acoustic',
+      label: 'アコギ（スチール弦）',
+      subLabel: 'Martin / Gibson J-45 / Taylor / エレアコ 等',
+      accent: '#10b981',
+      impliedAnswers: [
+        { questionId: 'g_electric', answer: 'no' },
+        { questionId: 'g_acoustic', answer: 'yes' },
+        { questionId: 'g_nylon', answer: 'no' },
+      ],
+    },
+    {
+      id: 'guitar_classical',
+      label: 'クラシック・ガット弦',
+      subLabel: 'ナイロン弦・フラメンコ系',
+      accent: '#06b6d4',
+      impliedAnswers: [
+        { questionId: 'g_electric', answer: 'no' },
+        { questionId: 'g_acoustic', answer: 'no' },
+        { questionId: 'g_nylon', answer: 'yes' },
+      ],
+    },
+    {
+      id: 'guitar_unknown',
+      label: 'わからない／迷う',
+      subLabel: '通常の質問で進める',
+      accent: '#64748b',
+      impliedAnswers: [],
+    },
+  ],
+};
+
+const OPENING_EFFECTOR_MULTI_CHOICE: MultiChoiceQuestion = {
+  id: 'opening_effector_type',
+  text: '思い浮かべているエフェクターはどの系統ですか？',
+  hint: '最初に系統を選ぶと一気に絞り込めます（複合機や迷う場合は「わからない／迷う」でOK）',
+  options: [
+    {
+      id: 'eff_drive',
+      label: '歪み系',
+      subLabel: 'OD / DIST / ファズ / ブースター',
+      accent: '#f97316',
+      impliedAnswers: [{ questionId: 'e_cat_drive', answer: 'yes' }],
+    },
+    {
+      id: 'eff_spatial',
+      label: '空間系',
+      subLabel: 'ディレイ / リバーブ / エコー',
+      accent: '#3b82f6',
+      impliedAnswers: [
+        { questionId: 'e_cat_drive', answer: 'no' },
+        { questionId: 'e_cat_spatial', answer: 'yes' },
+      ],
+    },
+    {
+      id: 'eff_mod',
+      label: 'モジュレーション系',
+      subLabel: 'コーラス / フェイザー / トレモロ 等',
+      accent: '#8b5cf6',
+      impliedAnswers: [
+        { questionId: 'e_cat_drive', answer: 'no' },
+        { questionId: 'e_cat_spatial', answer: 'no' },
+        { questionId: 'e_cat_mod', answer: 'yes' },
+      ],
+    },
+    {
+      id: 'eff_wah_pitch',
+      label: 'ワウ・ピッチ・シンセ系',
+      subLabel: 'ワウ / ワーミー / オクターバー / シンセ',
+      accent: '#ec4899',
+      impliedAnswers: [
+        { questionId: 'e_cat_drive', answer: 'no' },
+        { questionId: 'e_cat_spatial', answer: 'no' },
+        { questionId: 'e_cat_mod', answer: 'no' },
+        { questionId: 'e_cat_dynamics_util', answer: 'no' },
+        { questionId: 'e_cat_multi_amp', answer: 'no' },
+      ],
+    },
+    {
+      id: 'eff_dynamics_util',
+      label: '補助・ダイナミクス系',
+      subLabel: 'コンプ / EQ / チューナー / ルーパー 等',
+      accent: '#10b981',
+      impliedAnswers: [
+        { questionId: 'e_cat_drive', answer: 'no' },
+        { questionId: 'e_cat_spatial', answer: 'no' },
+        { questionId: 'e_cat_mod', answer: 'no' },
+        { questionId: 'e_cat_dynamics_util', answer: 'yes' },
+      ],
+    },
+    {
+      id: 'eff_multi_amp',
+      label: 'マルチ・アンシミュ',
+      subLabel: 'マルチエフェクター / モデラー / プロファイラー',
+      accent: '#eab308',
+      impliedAnswers: [{ questionId: 'e_cat_multi_amp', answer: 'yes' }],
+    },
+    {
+      id: 'eff_unknown',
+      label: 'わからない／迷う',
+      subLabel: '通常の質問で進める',
+      accent: '#64748b',
+      impliedAnswers: [],
+    },
+  ],
+};
+
 /**
- * 期待情報利得（Expected Information Gain）× 答えやすさ重み で最適な次の質問を選定する
+ * 序盤の1問多択ショートカット（線形探索の撲滅）
+ */
+export function getOpeningMultiChoice(
+  mode: GameMode,
+  history: AnswerRecord[],
+  _probabilities: Record<string, number>,
+  _items: GearItem[],
+): MultiChoiceQuestion | null {
+  const answeredGuitarOpening = history.some((h) => h.questionId === 'opening_guitar_type');
+  const answeredEffectorOpening = history.some((h) => h.questionId === 'opening_effector_type');
+
+  if (
+    !answeredGuitarOpening &&
+    ((mode === 'guitar' && history.length === 0) ||
+      (mode === 'all' &&
+        history.some(
+          (h) => h.questionId === 'is_guitar' && (h.answer === 'yes' || h.answer === 'probably_yes'),
+        )))
+  ) {
+    return OPENING_GUITAR_MULTI_CHOICE;
+  }
+
+  if (
+    !answeredEffectorOpening &&
+    ((mode === 'effector' && history.length === 0) ||
+      (mode === 'all' &&
+        history.some(
+          (h) => h.questionId === 'is_guitar' && (h.answer === 'no' || h.answer === 'probably_no'),
+        )))
+  ) {
+    return OPENING_EFFECTOR_MULTI_CHOICE;
+  }
+
+  return null;
+}
+
+/**
+ * 多択ショートカットの選択結果を原子的にベイズ更新し、Undoしやすい1件の履歴レコードとして返す
+ */
+export function applyMultiChoiceOption(
+  items: GearItem[],
+  probabilities: Record<string, number>,
+  mcQuestion: MultiChoiceQuestion,
+  option: MultiChoiceOption,
+  history: AnswerRecord[],
+  excludedIds: string[] = [],
+): { nextProbs: Record<string, number>; nextHistory: AnswerRecord[] } {
+  let nextProbs = probabilities;
+  for (const imp of option.impliedAnswers) {
+    nextProbs = updateProbabilities(items, nextProbs, imp.questionId, imp.answer, excludedIds);
+  }
+  const record: AnswerRecord = {
+    questionId: mcQuestion.id,
+    questionText: mcQuestion.text,
+    answer: option.impliedAnswers.length > 0 ? 'yes' : 'unknown',
+    implied: option.impliedAnswers.map((imp) => ({ ...imp })),
+  };
+  return {
+    nextProbs,
+    nextHistory: [...history, record],
+  };
+}
+
+/**
+ * history の各レコード（および多択ショートカットの implied）を展開する
+ */
+function expandAnswerRecords(
+  history: AnswerRecord[],
+): Array<{ questionId: string; answer: AnswerValue }> {
+  const expanded: Array<{ questionId: string; answer: AnswerValue }> = [];
+  for (const rec of history) {
+    if (rec.implied && rec.implied.length > 0) {
+      for (const imp of rec.implied) {
+        expanded.push({ questionId: imp.questionId, answer: imp.answer });
+      }
+    } else if (!rec.implied) {
+      expanded.push({ questionId: rec.questionId, answer: rec.answer });
+    }
+  }
+  return expanded;
+}
+
+/**
+ * 絶対一致度メトリクスを計算し、偽の確信・収録外（OOD）および探索戦略を判定する
+ */
+export function computeMatchDiagnostics(
+  items: GearItem[],
+  probabilities: Record<string, number>,
+  history: AnswerRecord[],
+  guessAttempts: number,
+): MatchDiagnostics {
+  const ranked = getRankedCandidates(items, probabilities);
+  const topCandidate = ranked[0];
+  const effectiveCandidates = Math.pow(2, calculateEntropy(probabilities));
+
+  if (!topCandidate) {
+    return {
+      topItemId: null,
+      absoluteMatchScore: 0,
+      hardContradictions: 0,
+      effectiveCandidates: 0,
+      isLikelyOutOfCatalog: guessAttempts >= 2,
+      strategy: guessAttempts >= 2 ? 'llm_open_world' : 'info_gain',
+    };
+  }
+
+  const topItem = topCandidate.item;
+  const topProb = topCandidate.probability;
+  const expanded = expandAnswerRecords(history);
+
+  let scoreSum = 0;
+  let scoreCount = 0;
+  let hardContradictions = 0;
+
+  for (const entry of expanded) {
+    if (entry.answer === 'unknown') continue;
+    const q = QUESTION_MAP[entry.questionId];
+    if (!q) continue;
+    if (!isItemInQuestionDomain(topItem, q)) continue;
+
+    const strictness = q.strictness ?? 'medium';
+    const { yesMin, probMin } = getStrictnessParams(strictness);
+    const actual = computeItemLikelihood(topItem, q, entry.answer);
+    const minL = entry.answer === 'yes' || entry.answer === 'no' ? yesMin : probMin;
+    const maxL = 1 - minL;
+    const normalized = Math.max(0, Math.min(1, (actual - minL) / Math.max(1e-6, maxL - minL)));
+
+    scoreSum += normalized;
+    scoreCount += 1;
+
+    if (
+      (strictness === 'absolute' || strictness === 'hard' || strictness === 'medium') &&
+      (entry.answer === 'yes' || entry.answer === 'no') &&
+      normalized < 0.25
+    ) {
+      hardContradictions += 1;
+    }
+  }
+
+  const absoluteMatchScore = scoreCount > 0 ? Number((scoreSum / scoreCount).toFixed(3)) : 1;
+  const isLikelyOutOfCatalog =
+    (history.length >= 6 && (absoluteMatchScore < 0.58 || hardContradictions >= 2)) ||
+    guessAttempts >= 2;
+
+  const strategy: InferenceStrategy = isLikelyOutOfCatalog
+    ? 'llm_open_world'
+    : effectiveCandidates <= 5.5 && topProb < 0.78 && history.length >= 4
+      ? 'top_k_duel'
+      : 'info_gain';
+
+  return {
+    topItemId: topItem.id,
+    absoluteMatchScore,
+    hardContradictions,
+    effectiveCandidates: Number(effectiveCandidates.toFixed(2)),
+    isLikelyOutOfCatalog,
+    strategy,
+  };
+}
+
+/**
+ * 期待情報利得（Expected Information Gain）× 答えやすさ重み × 実測unknown率 で最適な次の質問を選定する
  */
 export function evaluateCandidateQuestions(
   items: GearItem[],
@@ -447,20 +786,26 @@ export function evaluateCandidateQuestions(
   history: AnswerRecord[],
   excludedIds: string[] = [],
   relaxExclusive = false,
+  options?: { unknownRates?: Record<string, number> },
 ): QuestionEvaluation[] {
-  const askedIds = new Set(history.map((h) => h.questionId));
+  const askedIds = new Set<string>();
   const confirmedExclusiveGroups = new Set<string>();
   const logicallySkippedIds = new Set<string>();
 
   for (const rec of history) {
+    askedIds.add(rec.questionId);
+  }
+
+  for (const entry of expandAnswerRecords(history)) {
+    askedIds.add(entry.questionId);
     // yes / probably_yes のいずれでも包含・矛盾質問は確実にブロック（年代・価格・ノブ数・ブランド→国籍等）
-    if (rec.answer === 'yes' || rec.answer === 'probably_yes') {
-      const implied = IMPLIES_SKIP_ON_YES[rec.questionId];
+    if (entry.answer === 'yes' || entry.answer === 'probably_yes') {
+      const implied = IMPLIES_SKIP_ON_YES[entry.questionId];
       if (implied) {
         for (const skipId of implied) logicallySkippedIds.add(skipId);
       }
       if (!relaxExclusive) {
-        const q = QUESTION_MAP[rec.questionId];
+        const q = QUESTION_MAP[entry.questionId];
         if (q?.exclusiveGroup) {
           confirmedExclusiveGroups.add(q.exclusiveGroup);
         }
@@ -469,10 +814,16 @@ export function evaluateCandidateQuestions(
   }
 
   const currentEntropy = calculateEntropy(probs);
+  const effectiveCandidates = Math.pow(2, currentEntropy);
+  const isTopKDuel = effectiveCandidates <= 5.5 && history.length >= 4;
   const excluded = new Set(excludedIds);
 
   const activeItems = items.filter((it) => !excluded.has(it.id) && (probs[it.id] ?? 0) > 1e-6);
   if (activeItems.length <= 1) return [];
+
+  const top3 = isTopKDuel
+    ? [...activeItems].sort((a, b) => (probs[b.id] ?? 0) - (probs[a.id] ?? 0)).slice(0, 3)
+    : [];
 
   const evaluations: QuestionEvaluation[] = [];
 
@@ -525,7 +876,28 @@ export function evaluateCandidateQuestions(
     const expectedEntropy = normPYes * hYes + normPNo * hNo;
     const rawIG = Math.max(0, currentEntropy - expectedEntropy);
 
-    if (rawIG < 0.002) continue;
+    let top3Separation = 0;
+    if (isTopKDuel && top3.length >= 2) {
+      let sepSum = 0;
+      let pairWeightSum = 0;
+      for (let i = 0; i < top3.length; i++) {
+        for (let j = i + 1; j < top3.length; j++) {
+          const w = (probs[top3[i].id] ?? 0) * (probs[top3[j].id] ?? 0);
+          if (w <= 1e-12) continue;
+          const lA = computeItemLikelihood(top3[i], question, 'yes');
+          const lB = computeItemLikelihood(top3[j], question, 'yes');
+          sepSum += w * Math.abs(lA - lB);
+          pairWeightSum += w;
+        }
+      }
+      if (pairWeightSum > 1e-12) {
+        top3Separation = sepSum / pairWeightSum;
+      }
+    }
+
+    if (rawIG < 0.002 && (!isTopKDuel || top3Separation < 0.05)) continue;
+
+    const baseIG = isTopKDuel ? 0.45 * rawIG + 0.55 * top3Separation : rawIG;
 
     // 序盤（0〜5問目）は明確な大分類・見た目・ブランドを強く優先し、主観質問を終盤へ温存
     const earlyWeight =
@@ -533,10 +905,11 @@ export function evaluateCandidateQuestions(
         ? 1 + (question.priority - 1) * (1 - history.length / 5)
         : 1;
     const easeWeight = question.ease ?? 1.0;
+    const unknownFactor = 1 - Math.min(0.65, (options?.unknownRates?.[question.id] ?? 0) * 0.75);
 
     evaluations.push({
       question,
-      informationGain: rawIG * earlyWeight * easeWeight,
+      informationGain: baseIG * earlyWeight * easeWeight * unknownFactor,
       expectedYesProb: normPYes,
     });
   }
@@ -551,8 +924,9 @@ export function selectNextQuestion(
   mode: GameMode,
   history: AnswerRecord[],
   excludedIds: string[] = [],
+  options?: { unknownRates?: Record<string, number> },
 ): QuestionEvaluation | null {
-  const evals = evaluateCandidateQuestions(items, probs, mode, history, excludedIds);
+  const evals = evaluateCandidateQuestions(items, probs, mode, history, excludedIds, false, options);
   return evals.length > 0 ? evals[0] : null;
 }
 
@@ -564,9 +938,11 @@ export function shouldMakeGuess(
   questionCount: number,
   guessAttempts: number,
   hasNextQuestion: boolean,
+  diagnostics?: MatchDiagnostics,
 ): boolean {
   if (ranked.length === 0) return false;
   if (!hasNextQuestion) return true;
+  if (diagnostics?.isLikelyOutOfCatalog && questionCount < 16) return false;
 
   const top = ranked[0].probability;
   const second = ranked.length > 1 ? ranked[1].probability : 0;

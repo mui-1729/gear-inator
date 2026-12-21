@@ -15,6 +15,7 @@ import {
   HelpCircle,
   History,
   Home,
+  Loader2,
   RotateCcw,
   Share2,
   Sliders,
@@ -32,16 +33,21 @@ import type {
   GameMode,
   GearItem,
   InferenceSnapshot,
+  MatchDiagnostics,
+  MultiChoiceOption,
 } from './types';
 import { BUILTIN_GEARS } from './data';
 import {
+  applyMultiChoiceOption,
   calculateEntropy,
   computeConfidencePercent,
+  computeMatchDiagnostics,
   createSnapshot,
   evaluateCandidateQuestions,
   excludeCandidate,
   extractInferenceReasons,
   filterItemsByMode,
+  getOpeningMultiChoice,
   getRankedCandidates,
   initializeProbabilities,
   shouldMakeGuess,
@@ -64,6 +70,7 @@ import {
   fetchCommunityCustomGears,
   fetchCommunityFeatureVotes,
   fetchGlobalStats,
+  fetchLearningTelemetry,
   fetchTrendingGears,
   logPlaySession,
   pushCommunityCustomGear,
@@ -72,6 +79,11 @@ import {
   type GlobalStats,
   type TrendingGearEntry,
 } from './engine/cloudSync';
+import {
+  buildGearItemFromAiGuess,
+  checkAiEngineStatus,
+  requestAiOpenWorldStep,
+} from './engine/aiFallback';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   isSoundMuted,
@@ -86,6 +98,7 @@ import { GearVisual } from './components/GearVisual';
 import { CatalogModal } from './components/CatalogModal';
 import { TeachGearForm } from './components/TeachGearForm';
 import { BrainInspector } from './components/BrainInspector';
+import { MultiChoiceCard } from './components/MultiChoiceCard';
 import { buildXShareUrl, downloadResultCardPng, formatGearDisplayName } from './utils/shareCard';
 
 type ScreenPhase = 'home' | 'playing' | 'guessing' | 'genie_won' | 'player_won';
@@ -142,6 +155,14 @@ export default function App() {
   const [cloudVotes, setCloudVotes] = useState<CommunityVoteMap>({});
   const [globalStats, setGlobalStats] = useState<GlobalStats | null>(null);
   const [trendingGears, setTrendingGears] = useState<TrendingGearEntry[]>([]);
+  const [telemetry, setTelemetry] = useState<{
+    unknownRates: Record<string, number>;
+    popularityBoost: Record<string, number>;
+  }>({ unknownRates: {}, popularityBoost: {} });
+  const [aiStatus, setAiStatus] = useState<{ available: boolean; provider: string }>({
+    available: false,
+    provider: 'none',
+  });
   const [cloudStatus, setCloudStatus] = useState<'idle' | 'synced' | 'offline'>(
     isSupabaseConfigured ? 'idle' : 'offline',
   );
@@ -149,22 +170,27 @@ export default function App() {
   const [stats, setStats] = useState<PlayStats>(() => loadStats());
   const [learnVersion, setLearnVersion] = useState(0);
 
-  // Hydrate crowdsourced data from Supabase on mount
+  // Hydrate crowdsourced data, telemetry, and AI engine availability on mount
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
     let cancelled = false;
+    void checkAiEngineStatus().then((status) => {
+      if (!cancelled) setAiStatus(status);
+    });
+    if (!isSupabaseConfigured) return () => { cancelled = true; };
     Promise.all([
       fetchCommunityCustomGears(),
       fetchCommunityFeatureVotes(),
       fetchGlobalStats(),
       fetchTrendingGears(),
+      fetchLearningTelemetry(),
     ])
-      .then(([gears, votes, gStats, trends]) => {
+      .then(([gears, votes, gStats, trends, nextTelemetry]) => {
         if (cancelled) return;
         setCloudGears(gears);
         setCloudVotes(votes);
         if (gStats) setGlobalStats(gStats);
         setTrendingGears(trends);
+        setTelemetry(nextTelemetry);
         setCloudStatus('synced');
       })
       .catch(() => {
@@ -205,7 +231,17 @@ export default function App() {
   const [undoStack, setUndoStack] = useState<InferenceSnapshot[]>([]);
   const [guessAttempts, setGuessAttempts] = useState(0);
   const [currentGuess, setCurrentGuess] = useState<GearItem | null>(null);
+  const [currentGuessFromAi, setCurrentGuessFromAi] = useState(false);
   const [taughtGearName, setTaughtGearName] = useState<string | null>(null);
+
+  // Hybrid LLM open-world fallback states
+  const [aiModeActive, setAiModeActive] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiQuestion, setAiQuestion] = useState<string | null>(null);
+  const [aiHint, setAiHint] = useState<string | null>(null);
+  const [aiProvider, setAiProvider] = useState<string | null>(null);
+  const [aiReasoning, setAiReasoning] = useState<string | null>(null);
+  const [aiExcludedNames, setAiExcludedNames] = useState<string[]>([]);
 
   // UI toggles
   const [showCatalog, setShowCatalog] = useState(false);
@@ -247,8 +283,25 @@ export default function App() {
       history,
       excludedIds,
       guessAttempts > 0,
+      { unknownRates: telemetry.unknownRates },
     );
-  }, [phase, modeItems, probabilities, mode, history, excludedIds, guessAttempts]);
+  }, [phase, modeItems, probabilities, mode, history, excludedIds, guessAttempts, telemetry.unknownRates]);
+
+  const openingMultiChoice = useMemo(() => {
+    if (phase !== 'playing' || aiModeActive || guessAttempts > 0) return null;
+    return getOpeningMultiChoice(mode, history, probabilities, modeItems);
+  }, [phase, aiModeActive, guessAttempts, mode, history, probabilities, modeItems]);
+
+  const diagnostics: MatchDiagnostics = useMemo(() => {
+    const base = computeMatchDiagnostics(modeItems, probabilities, history, guessAttempts);
+    if (aiModeActive) {
+      return { ...base, strategy: 'llm_open_world' };
+    }
+    if (openingMultiChoice) {
+      return { ...base, strategy: 'multi_choice' };
+    }
+    return base;
+  }, [modeItems, probabilities, history, guessAttempts, aiModeActive, openingMultiChoice]);
 
   const activeQuestion = questionEvaluations[0]?.question ?? null;
 
@@ -262,13 +315,79 @@ export default function App() {
     [currentGuess, history],
   );
 
+  const resetAiState = useCallback(() => {
+    setAiModeActive(false);
+    setAiLoading(false);
+    setAiQuestion(null);
+    setAiHint(null);
+    setAiProvider(null);
+    setAiReasoning(null);
+    setAiExcludedNames([]);
+    setCurrentGuessFromAi(false);
+  }, []);
+
+  const triggerAiStep = useCallback(
+    async (
+      nextHistory: AnswerRecord[],
+      nextExcludedNames: string[],
+      nextRanked: ReturnType<typeof getRankedCandidates>,
+    ): Promise<boolean> => {
+      if (!aiStatus.available) return false;
+      setAiLoading(true);
+      try {
+        const res = await requestAiOpenWorldStep({
+          mode,
+          history: nextHistory.map((h) => ({ question: h.questionText, answer: h.answer })),
+          excludedNames: nextExcludedNames,
+          topBayesCandidates: nextRanked.slice(0, 6).map((r) => ({
+            name: r.item.name,
+            brand: r.item.brand,
+            score: Number(r.probability.toFixed(3)),
+          })),
+          turnCount: nextHistory.length,
+        });
+        if (!res) {
+          setAiLoading(false);
+          return false;
+        }
+        setAiProvider(res.provider);
+        setAiReasoning(res.reasoning ?? null);
+        if (res.action === 'guess' && res.guess) {
+          const item = buildGearItemFromAiGuess(res.guess, nextHistory);
+          playEurekaChord();
+          setAiModeActive(true);
+          setAiQuestion(null);
+          setAiHint(null);
+          setCurrentGuess(item);
+          setCurrentGuessFromAi(true);
+          setPhase('guessing');
+          setAiLoading(false);
+          return true;
+        }
+        if (res.action === 'ask' && res.question) {
+          setAiModeActive(true);
+          setAiQuestion(res.question);
+          setAiHint(res.hint ?? null);
+          setAiLoading(false);
+          return true;
+        }
+        setAiLoading(false);
+        return false;
+      } catch {
+        setAiLoading(false);
+        return false;
+      }
+    },
+    [aiStatus.available, mode],
+  );
+
   // Start a new game
   const startGame = useCallback(
     (selectedMode: GameMode) => {
       playStompClick();
       const pool = filterItemsByMode(allGears, selectedMode);
       setMode(selectedMode);
-      setProbabilities(initializeProbabilities(pool));
+      setProbabilities(initializeProbabilities(pool, [], telemetry.popularityBoost));
       setExcludedIds([]);
       setHistory([]);
       setUndoStack([]);
@@ -276,15 +395,61 @@ export default function App() {
       setCurrentGuess(null);
       setTaughtGearName(null);
       setShowHistory(false);
+      resetAiState();
       setPhase('playing');
     },
-    [allGears],
+    [allGears, telemetry.popularityBoost, resetAiState],
   );
 
-  // Handle user answer
+  // Handle opening multi-choice shortcut
+  const handleMultiChoice = useCallback(
+    (option: MultiChoiceOption) => {
+      if (phase !== 'playing' || !openingMultiChoice || aiLoading) return;
+      playStompClick();
+      const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
+      const { nextProbs, nextHistory } = applyMultiChoiceOption(
+        modeItems,
+        probabilities,
+        openingMultiChoice,
+        option,
+        history,
+        excludedIds,
+      );
+      setUndoStack((prev) => [...prev, snapshot]);
+      setProbabilities(nextProbs);
+      setHistory(nextHistory);
+      playAnswerTone(option.impliedAnswers.length > 0 ? 'yes' : 'unknown');
+    },
+    [phase, openingMultiChoice, aiLoading, probabilities, excludedIds, history, guessAttempts, modeItems],
+  );
+
+  // Handle user answer (Bayesian OR LLM open-world mode)
   const handleAnswer = useCallback(
     (answer: AnswerValue) => {
-      if (phase !== 'playing' || !activeQuestion) return;
+      if (phase !== 'playing' || aiLoading) return;
+
+      // LLM open-world mode step
+      if (aiModeActive && aiQuestion) {
+        const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
+        const nextHistory: AnswerRecord[] = [
+          ...history,
+          { questionId: `ai_q_${history.length + 1}`, questionText: aiQuestion, answer },
+        ];
+        setUndoStack((prev) => [...prev, snapshot]);
+        setHistory(nextHistory);
+        playAnswerTone(answer);
+        void triggerAiStep(nextHistory, aiExcludedNames, ranked).then((ok) => {
+          if (!ok) {
+            setAiModeActive(false);
+            setAiQuestion(null);
+            setAiHint(null);
+            showToast('AI応答が混み合っているためローカル解析を継続します');
+          }
+        });
+        return;
+      }
+
+      if (!activeQuestion) return;
 
       const snapshot = createSnapshot(probabilities, excludedIds, history, guessAttempts);
       const nextHistory: AnswerRecord[] = [
@@ -299,6 +464,12 @@ export default function App() {
         excludedIds,
       );
       const nextRanked = getRankedCandidates(modeItems, nextProbs);
+      const nextDiagnostics = computeMatchDiagnostics(
+        modeItems,
+        nextProbs,
+        nextHistory,
+        guessAttempts,
+      );
       const nextQuestions = evaluateCandidateQuestions(
         modeItems,
         nextProbs,
@@ -306,11 +477,29 @@ export default function App() {
         nextHistory,
         excludedIds,
         guessAttempts > 0,
+        { unknownRates: telemetry.unknownRates },
       );
 
       setUndoStack((prev) => [...prev, snapshot]);
       setProbabilities(nextProbs);
       setHistory(nextHistory);
+
+      // OOD (out-of-catalog) detected -> seamlessly hand off to LLM open-world engine
+      if (nextDiagnostics.isLikelyOutOfCatalog && aiStatus.available && !aiModeActive) {
+        playAnswerTone(answer);
+        showToast('⚡ 収録外モデルの可能性を検出！AIオープン推論へ切り替えます');
+        void triggerAiStep(nextHistory, aiExcludedNames, nextRanked).then((ok) => {
+          if (!ok) {
+            if (nextQuestions.length === 0 && nextRanked[0]) {
+              playEurekaChord();
+              setCurrentGuess(nextRanked[0].item);
+              setCurrentGuessFromAi(false);
+              setPhase('guessing');
+            }
+          }
+        });
+        return;
+      }
 
       if (
         shouldMakeGuess(
@@ -318,15 +507,18 @@ export default function App() {
           nextHistory.length,
           guessAttempts,
           nextQuestions.length > 0,
+          nextDiagnostics,
         )
       ) {
         playEurekaChord();
         setCurrentGuess(nextRanked[0]?.item ?? null);
+        setCurrentGuessFromAi(false);
         setPhase('guessing');
       } else if (nextQuestions.length === 0) {
         if (nextRanked[0]) {
           playEurekaChord();
           setCurrentGuess(nextRanked[0].item);
+          setCurrentGuessFromAi(false);
           setPhase('guessing');
         } else {
           playDefeatTone();
@@ -337,12 +529,30 @@ export default function App() {
         playAnswerTone(answer);
       }
     },
-    [phase, activeQuestion, probabilities, excludedIds, history, guessAttempts, modeItems, mode],
+    [
+      phase,
+      aiLoading,
+      aiModeActive,
+      aiQuestion,
+      aiExcludedNames,
+      activeQuestion,
+      probabilities,
+      excludedIds,
+      history,
+      guessAttempts,
+      modeItems,
+      mode,
+      telemetry.unknownRates,
+      ranked,
+      aiStatus.available,
+      triggerAiStep,
+      showToast,
+    ],
   );
 
   // Undo last step
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0) return;
+    if (undoStack.length === 0 || aiLoading) return;
     playStompClick();
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
@@ -351,24 +561,47 @@ export default function App() {
     setHistory(prev.history);
     setGuessAttempts(prev.guessAttempts);
     setCurrentGuess(null);
+    setCurrentGuessFromAi(false);
+    setAiModeActive(false);
+    setAiQuestion(null);
+    setAiHint(null);
     setPhase('playing');
-  }, [undoStack]);
+  }, [undoStack, aiLoading]);
 
   // Guess confirmation
   const handleGuessCorrect = () => {
     if (!currentGuess) return;
     playEurekaChord();
-    learnFromVerifiedSession(currentGuess, history);
-    setLearnVersion((v) => v + 1);
+    const displayLabel = formatGearDisplayName(currentGuess);
+
+    if (currentGuessFromAi) {
+      // Self-growing database: persist newly discovered gear from AI into local + Supabase!
+      setCustomGears(saveCustomGear(currentGuess));
+      void pushCommunityCustomGear(currentGuess).then((ok) => {
+        if (ok) {
+          setCloudGears((prev) => [
+            currentGuess,
+            ...prev.filter((g) => g.id !== currentGuess.id),
+          ]);
+        }
+      });
+      showToast(`✨ 未収録機種「${displayLabel}」を図鑑とクラウドDBに自動追加しました！`);
+    } else {
+      learnFromVerifiedSession(currentGuess, history);
+      setLearnVersion((v) => v + 1);
+      void submitCommunityFeatureVotes(currentGuess.id, history, cloudVotes).then(() =>
+        fetchCommunityFeatureVotes().then(setCloudVotes),
+      );
+    }
+
     setDiscoveredIds(markDiscovered(currentGuess.id));
     setStats(recordGameResult(true, history.length));
     setPhase('genie_won');
 
-    // Sync session + crowdsourced feature votes to Supabase
     void logPlaySession({
       mode,
       gearId: currentGuess.id,
-      gearName: formatGearDisplayName(currentGuess),
+      gearName: displayLabel,
       genieWon: true,
       questionCount: history.length,
       answers: history,
@@ -376,9 +609,6 @@ export default function App() {
       void fetchGlobalStats().then((s) => s && setGlobalStats(s));
       void fetchTrendingGears().then(setTrendingGears);
     });
-    void submitCommunityFeatureVotes(currentGuess.id, history, cloudVotes).then(() =>
-      fetchCommunityFeatureVotes().then(setCloudVotes),
-    );
   };
 
   const handleGuessWrong = () => {
@@ -389,8 +619,12 @@ export default function App() {
     }
 
     const nextAttempts = guessAttempts + 1;
-    const nextExcluded = [...excludedIds, currentGuess.id];
-    const nextProbs = excludeCandidate(probabilities, currentGuess.id);
+    const wrongLabel = formatGearDisplayName(currentGuess);
+    const nextAiExcluded = [...aiExcludedNames, wrongLabel];
+    const nextExcluded = currentGuessFromAi ? excludedIds : [...excludedIds, currentGuess.id];
+    const nextProbs = currentGuessFromAi
+      ? probabilities
+      : excludeCandidate(probabilities, currentGuess.id);
     const nextRanked = getRankedCandidates(modeItems, nextProbs);
     const nextQuestions = evaluateCandidateQuestions(
       modeItems,
@@ -399,10 +633,12 @@ export default function App() {
       history,
       nextExcluded,
       nextAttempts > 0,
+      { unknownRates: telemetry.unknownRates },
     );
 
-    if (nextAttempts >= MAX_GUESS_ATTEMPTS || nextRanked.length === 0) {
+    if (nextAttempts >= MAX_GUESS_ATTEMPTS || (!aiStatus.available && nextRanked.length === 0)) {
       playDefeatTone();
+      setAiExcludedNames(nextAiExcluded);
       setExcludedIds(nextExcluded);
       setProbabilities(nextProbs);
       setGuessAttempts(nextAttempts);
@@ -415,38 +651,82 @@ export default function App() {
       ...prev,
       createSnapshot(probabilities, excludedIds, history, guessAttempts),
     ]);
+    setAiExcludedNames(nextAiExcluded);
     setExcludedIds(nextExcluded);
     setProbabilities(nextProbs);
     setGuessAttempts(nextAttempts);
     setCurrentGuess(null);
+    setCurrentGuessFromAi(false);
+
+    // After 2 misses or when AI mode is active, ask LLM open-world engine
+    if ((nextAttempts >= 2 || aiModeActive || currentGuessFromAi) && aiStatus.available) {
+      setPhase('playing');
+      showToast('⚡ 再チューニング！AIオープン推論でさらに深掘りするぜ！');
+      void triggerAiStep(history, nextAiExcluded, nextRanked).then((ok) => {
+        if (!ok) {
+          if (nextQuestions.length === 0 && nextRanked[0]) {
+            setCurrentGuess(nextRanked[0].item);
+            setPhase('guessing');
+          } else if (nextQuestions.length === 0) {
+            playDefeatTone();
+            setStats(recordGameResult(false, history.length));
+            setPhase('player_won');
+          }
+        }
+      });
+      return;
+    }
 
     if (nextQuestions.length === 0) {
-      setCurrentGuess(nextRanked[0].item);
-      setPhase('guessing');
+      if (nextRanked[0]) {
+        setCurrentGuess(nextRanked[0].item);
+        setPhase('guessing');
+      } else {
+        playDefeatTone();
+        setStats(recordGameResult(false, history.length));
+        setPhase('player_won');
+      }
     } else {
       setPhase('playing');
       showToast('おっと、違ったか！真空管を再チューニングしてもう少し絞るぞ！');
     }
   };
 
-  // Keyboard shortcuts during playing phase
+  // Keyboard shortcuts during playing phase (supports 1-7 on multi-choice, 1-5 on binary)
   useEffect(() => {
-    if (phase !== 'playing' || showCatalog) return;
+    if (phase !== 'playing' || showCatalog || aiLoading) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === '1') handleAnswer('yes');
-      else if (e.key === '2') handleAnswer('probably_yes');
-      else if (e.key === '3') handleAnswer('unknown');
-      else if (e.key === '4') handleAnswer('probably_no');
-      else if (e.key === '5') handleAnswer('no');
-      else if ((e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') && undoStack.length > 0) {
+      if (openingMultiChoice) {
+        const idx = Number(e.key) - 1;
+        if (Number.isInteger(idx) && idx >= 0 && idx < openingMultiChoice.options.length) {
+          handleMultiChoice(openingMultiChoice.options[idx]);
+          return;
+        }
+      } else {
+        if (e.key === '1') handleAnswer('yes');
+        else if (e.key === '2') handleAnswer('probably_yes');
+        else if (e.key === '3') handleAnswer('unknown');
+        else if (e.key === '4') handleAnswer('probably_no');
+        else if (e.key === '5') handleAnswer('no');
+      }
+      if ((e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') && undoStack.length > 0) {
         e.preventDefault();
         handleUndo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, showCatalog, handleAnswer, handleUndo, undoStack.length]);
+  }, [
+    phase,
+    showCatalog,
+    aiLoading,
+    openingMultiChoice,
+    handleMultiChoice,
+    handleAnswer,
+    handleUndo,
+    undoStack.length,
+  ]);
 
   // Amp Mascot Mood & Dialogue
   const ampMood: AmpMood = useMemo(() => {
@@ -628,7 +908,7 @@ export default function App() {
             <div className="pedal-card rounded-3xl p-6 sm:p-8 relative overflow-hidden">
               {/* Top Amp Pilot Lamp */}
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div className="flex items-center gap-2 text-xs font-mono-tech text-zinc-400">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono-tech text-zinc-400">
                   <span
                     className={`w-2.5 h-2.5 rounded-full inline-block ${
                       cloudStatus === 'synced' ? 'bg-emerald-400 led-emerald' : 'bg-red-500 led-red'
@@ -637,10 +917,16 @@ export default function App() {
                   {cloudStatus === 'synced' ? (
                     <span className="inline-flex items-center gap-1.5 text-emerald-300">
                       <Cloud className="w-3.5 h-3.5" />
-                      SUPABASE CLOUD LEARNING ACTIVE
+                      SUPABASE CLOUD LEARNING
                     </span>
                   ) : (
-                    'POWER ON • BAYESIAN ENGINE READY'
+                    'BAYESIAN ENGINE READY'
+                  )}
+                  {aiStatus.available && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/35 text-[10px]">
+                      <Sparkles className="w-3 h-3" />
+                      HYBRID AI ({aiStatus.provider === 'gemini' ? 'GEMINI' : 'WORKERS AI'})
+                    </span>
                   )}
                 </div>
                 <div className="text-xs font-mono-tech px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
@@ -850,19 +1136,32 @@ export default function App() {
         )}
 
         {/* ================= PLAYING SCREEN ================= */}
-        {phase === 'playing' && activeQuestion && (
+        {phase === 'playing' && (aiLoading || aiModeActive || openingMultiChoice || activeQuestion) && (
           <div className="space-y-4 animate-slide-up">
             {/* Top Status / VU Confidence Meter */}
             <div className="pedal-card rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="font-mono-tech font-black text-sm px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40">
                   Q.{String(history.length + 1).padStart(2, '0')}
                 </span>
-                <span className="text-xs text-zinc-400">
-                  モード:{' '}
-                  <strong className="text-zinc-200">
-                    {mode === 'all' ? '全ジャンル' : mode === 'guitar' ? 'ギター' : 'エフェクター'}
-                  </strong>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
+                    aiModeActive
+                      ? 'bg-purple-500/20 border-purple-500/40 text-purple-200'
+                      : openingMultiChoice
+                        ? 'bg-amber-500/15 border-amber-500/35 text-amber-200'
+                        : diagnostics.strategy === 'top_k_duel'
+                          ? 'bg-sky-500/15 border-sky-500/35 text-sky-200'
+                          : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
+                  }`}
+                >
+                  {aiModeActive
+                    ? '🤖 AIオープン推論'
+                    : openingMultiChoice
+                      ? '⚡ 1問多択ショートカット'
+                      : diagnostics.strategy === 'top_k_duel'
+                        ? '🎯 TOP-3 直接対決'
+                        : '📊 ベイズ情報利得'}
                 </span>
               </div>
 
@@ -901,7 +1200,7 @@ export default function App() {
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={handleUndo}
-                  disabled={undoStack.length === 0}
+                  disabled={undoStack.length === 0 || aiLoading}
                   className="min-h-[40px] px-3 rounded-xl text-xs font-bold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-35 disabled:pointer-events-none border border-white/10 text-zinc-300 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                   title="1つ前の質問に戻る (Zキー)"
                 >
@@ -921,44 +1220,84 @@ export default function App() {
 
             {/* Question Card + Amp Mascot */}
             <div className="pedal-card rounded-3xl p-5 sm:p-7 space-y-6">
-              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
-                <AmpMascot mood={ampMood} confidence={confidence} size="md" />
-                <div className="flex-1 text-center sm:text-left space-y-2">
-                  <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
-                    {ampSpeech}
+              {aiLoading ? (
+                <div className="flex flex-col items-center justify-center py-8 gap-4 text-center">
+                  <AmpMascot mood="thinking" confidence={confidence} size="md" />
+                  <div className="flex items-center gap-2 text-purple-300 font-bold text-sm">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    AIオープン推論エンジンが回答履歴をディープ解析中…
                   </div>
-                  <h2
-                    key={activeQuestion.id}
-                    className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up"
-                  >
-                    {activeQuestion.text}
-                  </h2>
-                  {activeQuestion.hint && (
-                    <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
-                      <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                      {activeQuestion.hint}
-                    </p>
-                  )}
+                  <p className="text-xs text-zinc-400">
+                    収録外モデルも含めて最適な次の1問または候補を探索しています
+                  </p>
                 </div>
-              </div>
+              ) : openingMultiChoice ? (
+                <>
+                  <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                    <AmpMascot mood={ampMood} confidence={confidence} size="md" />
+                    <div className="flex-1 text-center sm:text-left space-y-2">
+                      <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                        {ampSpeech}
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up">
+                        {openingMultiChoice.text}
+                      </h2>
+                      {openingMultiChoice.hint && (
+                        <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
+                          <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                          {openingMultiChoice.hint}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <MultiChoiceCard
+                    question={openingMultiChoice}
+                    onSelect={handleMultiChoice}
+                    disabled={aiLoading}
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                    <AmpMascot mood={ampMood} confidence={confidence} size="md" />
+                    <div className="flex-1 text-center sm:text-left space-y-2">
+                      <div className="inline-block text-xs font-medium text-amber-300/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full">
+                        {aiModeActive ? '収録外も射程内！AIオープン推論でさらに絞り込むぜ…' : ampSpeech}
+                      </div>
+                      <h2
+                        key={aiModeActive ? `ai-${history.length}` : activeQuestion?.id}
+                        className="text-xl sm:text-2xl font-black text-white leading-snug animate-slide-up"
+                      >
+                        {aiModeActive && aiQuestion ? aiQuestion : activeQuestion?.text}
+                      </h2>
+                      {(aiModeActive ? aiHint : activeQuestion?.hint) && (
+                        <p className="text-xs text-zinc-400 flex items-center justify-center sm:justify-start gap-1.5">
+                          <HelpCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                          {aiModeActive ? aiHint : activeQuestion?.hint}
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-              {/* 5 Answer Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-                {ANSWER_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() => handleAnswer(opt.value)}
-                    className={`relative min-h-[48px] py-3 sm:py-4 px-4 sm:px-2 rounded-2xl border font-bold transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-center gap-1 ${opt.style}`}
-                  >
-                    <span className="text-sm md:text-base font-black whitespace-nowrap">
-                      {opt.label}
-                    </span>
-                    <span className="hidden sm:inline-block font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
-                      KEY {opt.keyHint}
-                    </span>
-                  </button>
-                ))}
-              </div>
+                  {/* 5 Answer Buttons */}
+                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                    {ANSWER_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        onClick={() => handleAnswer(opt.value)}
+                        className={`relative min-h-[48px] py-3 sm:py-4 px-4 sm:px-2 rounded-2xl border font-bold transition active:scale-[0.97] cursor-pointer flex sm:flex-col items-center justify-center gap-1 ${opt.style}`}
+                      >
+                        <span className="text-sm md:text-base font-black whitespace-nowrap">
+                          {opt.label}
+                        </span>
+                        <span className="hidden sm:inline-block font-mono-tech text-[10px] opacity-60 px-1.5 py-0.5 rounded bg-black/25">
+                          KEY {opt.keyHint}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Collapsible Answer History Timeline */}
@@ -1011,38 +1350,9 @@ export default function App() {
                 ranked={ranked}
                 entropy={entropy}
                 topQuestions={questionEvaluations}
+                diagnostics={diagnostics}
+                aiStatus={aiStatus}
               />
-            )}
-            {/* Live Trending Gears from Supabase */}
-            {trendingGears.length > 0 && (
-              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-orange-400" />
-                    最近みんなが思い浮かべた機材（Live）
-                  </div>
-                  <span className="text-[10px] font-mono-tech text-zinc-500">
-                    Supabase Realtime Archive
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {trendingGears.map((t) => (
-                    <button
-                      key={t.gearId}
-                      onClick={() => {
-                        setCatalogInitialGearId(t.gearId);
-                        setShowCatalog(true);
-                      }}
-                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
-                    >
-                      <span className="font-bold">{t.gearName}</span>
-                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
-                        {t.count}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             )}
           </div>
         )}
@@ -1053,8 +1363,13 @@ export default function App() {
             <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <AmpMascot mood="eureka" confidence={100} size="sm" />
               <div>
-                <div className="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold">
-                  ⚡ LOCK-ON #{guessAttempts + 1} • {history.length} 問目で特定
+                <div className="text-xs font-mono-tech uppercase tracking-widest text-amber-400 font-bold flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                  <span>⚡ LOCK-ON #{guessAttempts + 1} • {history.length} 問目で特定</span>
+                  {currentGuessFromAi && (
+                    <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[10px]">
+                      AIオープン推論 ({aiProvider === 'gemini' ? 'Gemini' : 'Workers AI'})
+                    </span>
+                  )}
                 </div>
                 <p className="text-base sm:text-lg font-bold text-zinc-200 mt-0.5">{ampSpeech}</p>
               </div>
@@ -1141,37 +1456,6 @@ export default function App() {
                 ちがう！（まだ当てる？）
               </button>
             </div>
-            {/* Live Trending Gears from Supabase */}
-            {trendingGears.length > 0 && (
-              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-orange-400" />
-                    最近みんなが思い浮かべた機材（Live）
-                  </div>
-                  <span className="text-[10px] font-mono-tech text-zinc-500">
-                    Supabase Realtime Archive
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {trendingGears.map((t) => (
-                    <button
-                      key={t.gearId}
-                      onClick={() => {
-                        setCatalogInitialGearId(t.gearId);
-                        setShowCatalog(true);
-                      }}
-                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
-                    >
-                      <span className="font-bold">{t.gearName}</span>
-                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
-                        {t.count}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -1238,37 +1522,6 @@ export default function App() {
                 モード選択へ
               </button>
             </div>
-            {/* Live Trending Gears from Supabase */}
-            {trendingGears.length > 0 && (
-              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-orange-400" />
-                    最近みんなが思い浮かべた機材（Live）
-                  </div>
-                  <span className="text-[10px] font-mono-tech text-zinc-500">
-                    Supabase Realtime Archive
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {trendingGears.map((t) => (
-                    <button
-                      key={t.gearId}
-                      onClick={() => {
-                        setCatalogInitialGearId(t.gearId);
-                        setShowCatalog(true);
-                      }}
-                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
-                    >
-                      <span className="font-bold">{t.gearName}</span>
-                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
-                        {t.count}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -1358,37 +1611,6 @@ export default function App() {
                 トップへ戻る
               </button>
             </div>
-            {/* Live Trending Gears from Supabase */}
-            {trendingGears.length > 0 && (
-              <div className="pedal-card rounded-2xl p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-orange-400" />
-                    最近みんなが思い浮かべた機材（Live）
-                  </div>
-                  <span className="text-[10px] font-mono-tech text-zinc-500">
-                    Supabase Realtime Archive
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {trendingGears.map((t) => (
-                    <button
-                      key={t.gearId}
-                      onClick={() => {
-                        setCatalogInitialGearId(t.gearId);
-                        setShowCatalog(true);
-                      }}
-                      className="min-h-[40px] text-xs px-3 py-1.5 rounded-xl bg-zinc-950/75 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/40 text-zinc-200 flex items-center gap-1.5 transition cursor-pointer"
-                    >
-                      <span className="font-bold">{t.gearName}</span>
-                      <span className="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">
-                        {t.count}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </main>
